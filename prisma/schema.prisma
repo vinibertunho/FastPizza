@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Categoria {
+  id       Int       @id @default(autoincrement())
+  nome     String    @unique
+  produtos Produto[]
+}
+
+model Produto {
+  id           Int        @id @default(autoincrement())
+  codigo       String?
+  nome         String
+  descricao    String?
+  ingredientes String[]
+  imagem       String?
+  disponivel   Boolean    @default(true)
+  categoriaId  Int
+  categoria    Categoria  @relation(fields: [categoriaId], references: [id])
+  variantes    Variante[]
+  criadoEm     DateTime   @default(now())
+  atualizadoEm DateTime   @updatedAt
+}
+
+model Variante {
+  id        Int          @id @default(autoincrement())
+  nome      String
+  preco     Int
+  produtoId Int
+  produto   Produto      @relation(fields: [produtoId], references: [id])
+  itens     ItemPedido[]
+}
+
+model Borda {
+  id         Int          @id @default(autoincrement())
+  codigo     String?
+  nome       String       @unique
+  preco      Int
+  disponivel Boolean      @default(true)
+  itens      ItemPedido[]
+}
+
+model Cliente {
+  id       Int      @id @default(autoincrement())
+  nome     String
+  telefone String   @unique
+  pedidos  Pedido[]
+  criadoEm DateTime @default(now())
+}
+
+model Pedido {
+  id           Int            @id @default(autoincrement())
+  clienteId    Int
+  cliente      Cliente        @relation(fields: [clienteId], references: [id])
+  endereco     String?
+  numero       String?
+  complemento  String?
+  bairro       String?
+  tipoEntrega  TipoEntrega
+  pagamento    FormaPagamento
+  status       StatusPedido   @default(PENDENTE)
+  subtotal     Int
+  taxaEntrega  Int            @default(0)
+  total        Int
+  observacao   String?
+  itens        ItemPedido[]
+  criadoEm     DateTime       @default(now())
+  atualizadoEm DateTime       @updatedAt
+}
+
+model ItemPedido {
+  id            Int      @id @default(autoincrement())
+  pedidoId      Int
+  pedido        Pedido   @relation(fields: [pedidoId], references: [id])
+  varianteId    Int
+  variante      Variante @relation(fields: [varianteId], references: [id])
+  bordaId       Int?
+  borda         Borda?   @relation(fields: [bordaId], references: [id])
+  quantidade    Int
+  precoUnitario Int
+  precoBorda    Int      @default(0)
+  subtotal      Int
+  observacao    String?
+}
+
+model Rodizio {
+  id              Int      @id @default(autoincrement())
+  precoAdulto     Int
+  precoCrianca    Int
+  idadeMinima     Int
+  idadeMaxima     Int
+  taxaDesperdicio Int
+  dias            String[]
+  horarioInicio   String
+  horarioFim      String
+  saboresSalgados String[]
+  saboresDoces    String[]
+  disponivel      Boolean  @default(true)
+}
+
+enum TipoEntrega {
+  DELIVERY
+  RETIRADA
+}
+
+enum FormaPagamento {
+  PIX
+  CREDITO
+  DEBITO
+  DINHEIRO
+}
+
+enum StatusPedido {
+  PENDENTE
+  CONFIRMADO
+  EM_PREPARACAO
+  PRONTO
+  SAIU_PARA_ENTREGA
+  ENTREGUE
+  CANCELADO
+}
