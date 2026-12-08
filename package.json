@@ -2,13 +2,17 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "dist/src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "npm run build && node --test tests/api.test.cjs",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
-    "seed:usuarios": "tsx prisma/seedUsuarios.ts"
+    "start": "node dist/src/server.js",
+    "seed:cardapio": "npm run build && node dist/prisma/seed.js",
+    "seed:usuarios": "npm run build && node dist/prisma/seedUsuarios.js",
+    "db:validate": "prisma validate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev"
   },
   "keywords": [],
   "type": "commonjs",
@@ -31,6 +35,6 @@
     "typescript": "^7.0.2"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "npm run seed:cardapio"
   }
 }

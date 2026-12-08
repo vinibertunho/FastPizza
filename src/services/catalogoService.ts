@@ -1,0 +1,44 @@
+import prisma from "../database/prisma";
+import AppError from "../errors/AppError";
+import type { z } from "zod";
+import { bordaSchema, categoriaSchema } from "../schemas/catalogoSchema";
+import { Prisma } from "@prisma/client";
+
+type CategoriaInput = z.infer<typeof categoriaSchema>;
+type BordaInput = z.infer<typeof bordaSchema>;
+
+class CatalogoService {
+  listarCategorias() { return prisma.categoria.findMany({ include: { _count: { select: { produtos: true } } }, orderBy: { nome: "asc" } }); }
+  async criarCategoria(dados: CategoriaInput) { return prisma.categoria.create({ data: dados }); }
+  async atualizarCategoria(id: number, dados: CategoriaInput) {
+    if (!await prisma.categoria.findUnique({ where: { id } })) throw new AppError(404, "CATEGORY_NOT_FOUND", "A categoria solicitada não foi encontrada.");
+    return prisma.categoria.update({ where: { id }, data: dados });
+  }
+  async removerCategoria(id: number) {
+    if (!await prisma.categoria.findUnique({ where: { id } })) throw new AppError(404, "CATEGORY_NOT_FOUND", "A categoria solicitada não foi encontrada.");
+    try { await prisma.categoria.delete({ where: { id } }); }
+    catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+        throw new AppError(409, "CATEGORY_IN_USE", "A categoria possui produtos associados e não pode ser removida.");
+      }
+      throw error;
+    }
+  }
+  listarBordas() { return prisma.borda.findMany({ where: { disponivel: true }, orderBy: { id: "asc" } }); }
+  async criarBorda(dados: BordaInput) { return prisma.borda.create({ data: { ...dados, codigo: dados.codigo ?? null } }); }
+  async atualizarBorda(id: number, dados: BordaInput) {
+    if (!await prisma.borda.findUnique({ where: { id } })) throw new AppError(404, "BORDER_NOT_FOUND", "A borda solicitada não foi encontrada.");
+    return prisma.borda.update({ where: { id }, data: { ...dados, codigo: dados.codigo ?? null } });
+  }
+  async removerBorda(id: number) {
+    if (!await prisma.borda.findUnique({ where: { id } })) throw new AppError(404, "BORDER_NOT_FOUND", "A borda solicitada não foi encontrada.");
+    try { await prisma.borda.delete({ where: { id } }); }
+    catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+        throw new AppError(409, "BORDER_IN_USE", "A borda possui itens de pedidos associados. Marque-a como indisponível para preservá-los.");
+      }
+      throw error;
+    }
+  }
+}
+export default new CatalogoService();

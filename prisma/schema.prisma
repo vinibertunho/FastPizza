@@ -7,6 +7,18 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Usuario {
+  id           Int      @id @default(autoincrement())
+  nome         String
+  email        String   @unique
+  senha        String
+  perfil       Perfil   @default(CLIENTE)
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  cliente      Cliente?
+}
+
 model Categoria {
   id       Int       @id @default(autoincrement())
   nome     String    @unique
@@ -35,6 +47,7 @@ model Variante {
   produtoId Int
   produto   Produto      @relation(fields: [produtoId], references: [id])
   itens     ItemPedido[]
+  sabores   ItemPedidoSabor[]
 }
 
 model Borda {
@@ -47,21 +60,49 @@ model Borda {
 }
 
 model Cliente {
-  id       Int      @id @default(autoincrement())
-  nome     String
-  telefone String   @unique
-  pedidos  Pedido[]
-  criadoEm DateTime @default(now())
+  id        Int      @id @default(autoincrement())
+  nome      String
+  telefone  String   @unique
+  usuarioId Int?     @unique
+  usuario   Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  enderecos  Endereco[]
+  pedidos   Pedido[]
+  criadoEm  DateTime @default(now())
+}
+
+model Endereco {
+  id          Int      @id @default(autoincrement())
+  clienteId   Int
+  cliente     Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  apelido     String?
+  cep         String
+  logradouro  String
+  numero      String
+  complemento String?
+  bairro      String
+  cidade      String
+  uf          String
+  principal   Boolean  @default(false)
+  criadoEm    DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  pedidos     Pedido[]
+
+  @@index([clienteId])
 }
 
 model Pedido {
   id           Int            @id @default(autoincrement())
   clienteId    Int
   cliente      Cliente        @relation(fields: [clienteId], references: [id])
+  enderecoId   Int?
+  enderecoSalvo Endereco?     @relation(fields: [enderecoId], references: [id], onDelete: SetNull)
+  cep          String?
   endereco     String?
   numero       String?
   complemento  String?
   bairro       String?
+  cidade       String?
+  uf           String?
   tipoEntrega  TipoEntrega
   pagamento    FormaPagamento
   status       StatusPedido   @default(PENDENTE)
@@ -72,6 +113,8 @@ model Pedido {
   itens        ItemPedido[]
   criadoEm     DateTime       @default(now())
   atualizadoEm DateTime       @updatedAt
+
+  @@index([enderecoId])
 }
 
 model ItemPedido {
@@ -87,6 +130,19 @@ model ItemPedido {
   precoBorda    Int      @default(0)
   subtotal      Int
   observacao    String?
+  sabores       ItemPedidoSabor[]
+}
+
+model ItemPedidoSabor {
+  id          Int        @id @default(autoincrement())
+  itemPedidoId Int
+  itemPedido  ItemPedido @relation(fields: [itemPedidoId], references: [id], onDelete: Cascade)
+  varianteId  Int
+  variante    Variante   @relation(fields: [varianteId], references: [id])
+  ordem       Int
+
+  @@unique([itemPedidoId, ordem])
+  @@index([varianteId])
 }
 
 model Rodizio {
@@ -107,6 +163,14 @@ model Rodizio {
 enum TipoEntrega {
   DELIVERY
   RETIRADA
+}
+
+enum Perfil {
+  SUPER_ADMIN
+  GERENTE
+  ATENDENTE
+  COZINHA
+  CLIENTE
 }
 
 enum FormaPagamento {

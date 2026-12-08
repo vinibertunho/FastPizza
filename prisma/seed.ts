@@ -2466,7 +2466,9 @@ async function main() {
   // Executar uma vez por vez. Nao apaga produtos nem pedidos existentes.
   for (const item of cardapio) {
     if (item.categoria === "BORDAS") {
-      const dados = { codigo: item.codigo, preco: item.variantes[0].preco };
+      const primeiraVariante = item.variantes[0];
+      if (!primeiraVariante) throw new Error(`A borda "${item.nome}" precisa de um preço no cardápio.`);
+      const dados = { codigo: item.codigo, preco: primeiraVariante.preco };
       await prisma.borda.upsert({
         where: { nome: item.nome },
         update: dados,
@@ -2525,10 +2527,10 @@ async function main() {
     saboresDoces: ["Banana", "Doce de leite", "Romeu e Julieta", "Chocolate"],
   };
   const anterior = await prisma.rodizio.findFirst({ orderBy: { id: "asc" } });
-  if (anterior) {
-    await prisma.rodizio.update({ where: { id: anterior.id }, data: rodizio });
-  } else {
+  if (!anterior) {
     await prisma.rodizio.create({ data: rodizio });
+  } else {
+    console.log("Configuração de rodízio existente preservada.");
   }
   console.log("Cardápio FastPizza cadastrado com sucesso!");
   console.log(`${cardapio.filter(p => p.categoria !== "BORDAS").length} produtos e ${cardapio.filter(p => p.categoria === "BORDAS").length} bordas processados.`);

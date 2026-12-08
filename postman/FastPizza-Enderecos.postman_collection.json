@@ -1,0 +1,335 @@
+{
+  "info": {
+    "_postman_id": "b30c0206-273e-4789-aeaf-04c6e0d1bd89",
+    "name": "FastPizza API - endereços e ViaCEP",
+    "description": "Consulta pública de CEP e CRUD de endereços salvos do cliente. Use ambiente local, API atualizada e cliente de teste. POST/PATCH/DELETE alteram os dados locais.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{clientToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "savedAddressId",
+      "value": ""
+    },
+    {
+      "key": "lookupCep",
+      "value": "01001000"
+    },
+    {
+      "key": "thirdFlavor1VariantId",
+      "value": ""
+    },
+    {
+      "key": "thirdFlavor2VariantId",
+      "value": ""
+    },
+    {
+      "key": "thirdFlavor3VariantId",
+      "value": ""
+    },
+    {
+      "key": "pizzaBorderId",
+      "value": ""
+    },
+    {
+      "key": "drinkVariantId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Login CLIENTE",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{clientEmail}}\",\"senha\":\"{{seedPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/usuarios/login",
+        "description": {
+          "content": "Gera token para as rotas de endereço do cliente. Configure clientEmail e seedPassword no ambiente local. Sucesso: 200; falhas: 401 INVALID_CREDENTIALS ou 429 LOGIN_RATE_LIMIT.",
+          "type": "text/markdown"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login do cliente',()=>pm.response.to.have.status(200));",
+              "pm.environment.set('clientToken',pm.response.json().data.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar CEP no ViaCEP",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/enderecos/cep/{{lookupCep}}",
+        "description": {
+          "content": "Consulta autenticada por um cliente. Devolve o CEP e cep, logradouro, complemento, bairro, cidade e UF. Exemplo usa 01001000. Sucesso: 200. CEP válido inexistente: 404 CEP_NOT_FOUND. Formato inválido: 400 VALIDATION_ERROR. ViaCEP indisponível: 502 CEP_PROVIDER_UNAVAILABLE; nesse caso, o formulário pode ser preenchido manualmente.",
+          "type": "text/markdown"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Consulta de CEP concluída',()=>pm.response.to.have.status(200));",
+              "const d=pm.response.json().data;",
+              "pm.test('Retorno possui campos de endereço',()=>{pm.expect(d).to.have.property('cep');pm.expect(d).to.have.property('cidade');pm.expect(d).to.have.property('uf');});",
+              "pm.collectionVariables.set('lookupCep',d.cep.replace(/\\D/g,''));",
+              "pm.collectionVariables.set('lookupLogradouro',d.logradouro||'Praça da Sé');",
+              "pm.collectionVariables.set('lookupComplemento',d.complemento||'');",
+              "pm.collectionVariables.set('lookupBairro',d.bairro||'Sé');",
+              "pm.collectionVariables.set('lookupCidade',d.cidade);",
+              "pm.collectionVariables.set('lookupUf',d.uf);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listar meus endereços",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/enderecos",
+        "description": {
+          "content": "Lista somente endereços associados ao cliente autenticado; principal vem primeiro. Sucesso: 200. Exige perfil CLIENTE e vínculo de cliente.",
+          "type": "text/markdown"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lista de endereços do cliente',()=>pm.response.to.have.status(200));",
+              "pm.test('data é lista',()=>pm.expect(pm.response.json().data).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Criar endereço salvo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"apelido\":\"Casa Docs {{$timestamp}}\",\"cep\":\"{{lookupCep}}\",\"logradouro\":\"{{lookupLogradouro}}\",\"numero\":\"123\",\"complemento\":\"{{lookupComplemento}}\",\"bairro\":\"{{lookupBairro}}\",\"cidade\":\"{{lookupCidade}}\",\"uf\":\"{{lookupUf}}\",\"principal\":true}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/enderecos",
+        "description": {
+          "content": "Salva endereço do cliente. CEP, logradouro, bairro, cidade e UF podem vir da consulta; número e complemento precisam ser informados/conferidos pelo cliente. CEP é salvo normalizado em 8 dígitos. Se for o primeiro, fica principal automaticamente; este exemplo define principal explicitamente. Sucesso: 201. Erros: 400 VALIDATION_ERROR; 409 CUSTOMER_PROFILE_REQUIRED.",
+          "type": "text/markdown"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Endereço criado',()=>pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('savedAddressId',String(pm.response.json().data.id));",
+              "pm.test('CEP normalizado',()=>pm.expect(pm.response.json().data.cep).to.match(/^\\d{8}$/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar endereço por ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/enderecos/{{savedAddressId}}",
+        "description": {
+          "content": "Consulta um endereço próprio pelo ID. Endereço de outro cliente retorna 404. Sucesso: 200.",
+          "type": "text/markdown"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Endereço consultado',()=>pm.response.to.have.status(200));",
+              "pm.test('ID corresponde ao endereço salvo',()=>pm.expect(pm.response.json().data.id).to.eql(Number(pm.collectionVariables.get('savedAddressId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Atualizar endereço salvo",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"apelido\":\"Trabalho Docs\",\"principal\":true}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/enderecos/{{savedAddressId}}",
+        "description": {
+          "content": "Atualização parcial. Campos disponíveis: apelido, cep, logradouro, numero, complemento, bairro, cidade, uf e principal. Ao marcar como principal, os outros endereços do cliente deixam de ser principais. Não é possível desmarcar o único principal sem outro endereço cadastrado. Sucesso: 200. Erros: 400 VALIDATION_ERROR; 404 ADDRESS_NOT_FOUND; 409 PRIMARY_ADDRESS_REQUIRED.",
+          "type": "text/markdown"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Endereço atualizado',()=>pm.response.to.have.status(200));",
+              "pm.test('Endereço principal',()=>pm.expect(pm.response.json().data.principal).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Criar comanda com pizza 1/3, borda, observação e refrigerante",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"enderecoId\":{{savedAddressId}},\"tipoEntrega\":\"DELIVERY\",\"pagamento\":\"PIX\",\"itens\":[{\"saboresVarianteIds\":[{{thirdFlavor1VariantId}},{{thirdFlavor2VariantId}},{{thirdFlavor3VariantId}}],\"bordaId\":{{pizzaBorderId}},\"quantidade\":1,\"observacao\":\"Sem cebola\"},{\"varianteId\":{{drinkVariantId}},\"quantidade\":1}]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/pedidos",
+        "description": {
+          "content": "Exemplo opcional que cria um pedido real de teste. Configure três IDs de variantes de sabores da categoria PIZZAS_ e do mesmo tamanho, o ID da borda e o ID da variante do refrigerante nas variáveis desta coleção; o refrigerante precisa estar cadastrado no catálogo. Sucesso: 201. Requer endereço salvo, DELIVERY_FEE_CENTS configurado e perfil CLIENTE. A comanda inclui os três sabores, a borda, a observação “Sem cebola” e o refrigerante como outra linha. O preço da pizza é a média dos três preços, arredondada ao centavo, mais uma borda.",
+          "type": "text/markdown"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Pedido criado com endereço salvo',()=>pm.response.to.have.status(201));",
+              "const p=pm.response.json().data;",
+              "pm.test('Comanda preserva endereço',()=>{pm.expect(p.enderecoId).to.eql(Number(pm.collectionVariables.get('savedAddressId')));pm.expect(p.cep).to.be.a('string');});",
+              "pm.test('Pizza 1/3 inclui os três sabores e observação',()=>{const i=p.itens.find(i=>i.sabores.length===3);pm.expect(i.sabores).to.have.length(3);pm.expect(i.borda.nome).to.be.a('string');pm.expect(i.observacao).to.eql('Sem cebola');});",
+              "pm.test('Bebida aparece na mesma comanda',()=>pm.expect(p.itens.length).to.eql(2));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Remover endereço salvo",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{apiUrl}}/enderecos/{{savedAddressId}}",
+        "description": {
+          "content": "Remove endereço da lista do cliente. Se era principal, o sistema promove outro endereço, se houver. Pedidos já feitos mantêm o snapshot do endereço. Sucesso: 200; erro: 404 ADDRESS_NOT_FOUND.",
+          "type": "text/markdown"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Endereço removido',()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "CEP inexistente (erro esperado)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/enderecos/cep/99999999",
+        "description": {
+          "content": "Exemplo autenticado de erro do provedor: o CEP possui formato válido, mas não existe. ViaCEP sinaliza erro no JSON; a API responde 404 CEP_NOT_FOUND.",
+          "type": "text/markdown"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('CEP não encontrado',()=>pm.response.to.have.status(404));",
+              "pm.test('Código documentado',()=>pm.expect(pm.response.json().code).to.eql('CEP_NOT_FOUND'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

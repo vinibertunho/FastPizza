@@ -1,0 +1,63 @@
+import { z } from "zod";
+
+const itemPedidoSchema = z.object({
+  varianteId: z.number().int().positive().optional(),
+  saboresVarianteIds: z.array(z.number().int().positive()).length(3).optional(),
+  bordaId: z.number().int().positive().optional(),
+  quantidade: z.number().int().min(1).max(50),
+  observacao: z.string().trim().max(300).optional(),
+}).strict().superRefine((item, ctx) => {
+  const temVarianteUnica = item.varianteId !== undefined;
+  const temTresSabores = item.saboresVarianteIds !== undefined;
+  if (temVarianteUnica === temTresSabores) {
+    ctx.addIssue({ code: "custom", path: ["varianteId"], message: "Informe uma variante ou exatamente três sabores." });
+  }
+  if (temTresSabores && new Set(item.saboresVarianteIds).size !== 3) {
+    ctx.addIssue({ code: "custom", path: ["saboresVarianteIds"], message: "Os três sabores devem ser diferentes." });
+  }
+});
+
+export const pedidoSchema = z
+  .object({
+    enderecoId: z.number().int().positive().optional(),
+    cep: z.string().trim().regex(/^\d{5}-?\d{3}$/).optional(),
+    endereco: z.string().trim().min(2).max(200).optional(),
+    numero: z.string().trim().max(30).optional(),
+    complemento: z.string().trim().max(120).optional(),
+    bairro: z.string().trim().max(120).optional(),
+    cidade: z.string().trim().max(120).optional(),
+    uf: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
+    tipoEntrega: z.enum(["DELIVERY", "RETIRADA"]),
+    pagamento: z.enum(["PIX", "CREDITO", "DEBITO", "DINHEIRO"]),
+    observacao: z.string().trim().max(500).optional(),
+    itens: z.array(itemPedidoSchema).min(1).max(50),
+  })
+  .strict()
+  .superRefine((pedido, ctx) => {
+    if (
+      pedido.tipoEntrega === "DELIVERY" &&
+      !pedido.enderecoId && (!pedido.endereco || !pedido.numero || !pedido.bairro)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endereco"],
+        message: "Informe endereço, número e bairro para delivery.",
+      });
+    }
+    if (pedido.tipoEntrega === "RETIRADA" && pedido.enderecoId !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["enderecoId"], message: "Retirada não deve informar um endereço de delivery." });
+    }
+  });
+
+export const atualizarStatusSchema = z
+  .object({
+    status: z.enum([
+      "CONFIRMADO",
+      "EM_PREPARACAO",
+      "PRONTO",
+      "SAIU_PARA_ENTREGA",
+      "ENTREGUE",
+      "CANCELADO",
+    ]),
+  })
+  .strict();

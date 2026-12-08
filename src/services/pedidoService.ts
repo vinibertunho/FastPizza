@@ -1,0 +1,154 @@
+import { FormaPagamento, StatusPedido, TipoEntrega } from "@prisma/client";
+import prisma from "../database/prisma";
+import AppError from "../errors/AppError";
+import type { z } from "zod";
+import { atualizarStatusSchema, pedidoSchema } from "../schemas/pedidoSchema";
+import Endereco from "../models/Endereco";
+import ItemPedido from "../models/ItemPedido";
+
+type PedidoInput = z.infer<typeof pedidoSchema>;
+type StatusInput = z.infer<typeof atualizarStatusSchema>["status"];
+const includePedido = {
+  itens: {
+    include: {
+      variante: { include: { produto: true } },
+      borda: true,
+      sabores: { orderBy: { ordem: "asc" as const }, include: { variante: { include: { produto: true } } } },
+    },
+  },
+} as const;
+
+function taxaEntrega(): number {
+  const valor = process.env.DELIVERY_FEE_CENTS;
+  if (valor === undefined || valor.trim() === "") throw new AppError(503, "DELIVERY_FEE_NOT_CONFIGURED", "O valor de entrega ainda não foi configurado pela pizzaria.");
+  const taxa = Number(valor);
+  if (!Number.isSafeInteger(taxa) || taxa < 0) throw new AppError(500, "INVALID_DELIVERY_CONFIGURATION", "A configuração de entrega está inválida.");
+  return taxa;
+}
+
+class PedidoService {
+  async criar(usuarioId: number, dados: PedidoInput) {
+    const cliente = await prisma.cliente.findUnique({ where: { usuarioId } });
+    if (!cliente) throw new AppError(409, "CUSTOMER_PROFILE_REQUIRED", "O cadastro precisa estar vinculado a um perfil de cliente para realizar pedidos.");
+    const fee = dados.tipoEntrega === "DELIVERY" ? taxaEntrega() : 0;
+    return prisma.$transaction(async (tx) => {
+      const enderecoSalvo = dados.enderecoId === undefined
+        ? null
+        : await tx.endereco.findFirst({ where: { id: dados.enderecoId, clienteId: cliente.id } });
+      if (dados.enderecoId !== undefined && !enderecoSalvo) {
+        throw new AppError(404, "ADDRESS_NOT_FOUND", "O endereço solicitado não foi encontrado para este cliente.");
+      }
+      const enderecoSnapshot = enderecoSalvo
+        ? Endereco.carregar(enderecoSalvo).paraSnapshotDePedido()
+        : {
+            enderecoId: null,
+            cep: dados.cep?.replace(/\D/g, "") ?? null,
+            endereco: dados.endereco ?? null,
+            numero: dados.numero ?? null,
+            complemento: dados.complemento ?? null,
+            bairro: dados.bairro ?? null,
+            cidade: dados.cidade ?? null,
+            uf: dados.uf ?? null,
+          };
+      const variantIds = [...new Set(dados.itens.flatMap((item) => item.saboresVarianteIds ?? (item.varianteId === undefined ? [] : [item.varianteId])))];
+      const variants = await tx.variante.findMany({
+        where: { id: { in: variantIds }, produto: { disponivel: true } },
+        include: { produto: { include: { categoria: true } } },
+      });
+      const variantById = new Map(variants.map((variant) => [variant.id, variant]));
+      const borderIds = [...new Set(dados.itens.flatMap((item) => item.bordaId ? [item.bordaId] : []))];
+      const borders = await tx.borda.findMany({ where: { id: { in: borderIds }, disponivel: true } });
+      const borderById = new Map(borders.map((border) => [border.id, border]));
+
+      let subtotal = 0;
+      const itens = dados.itens.map((item) => {
+        const variantesSelecionadas = item.saboresVarianteIds
+          ? item.saboresVarianteIds.map((id) => variantById.get(id))
+          : [item.varianteId === undefined ? undefined : variantById.get(item.varianteId)];
+        if (variantesSelecionadas.some((variante) => !variante)) {
+          throw new AppError(400, "INVALID_VARIANT", "Uma das opções de produto não existe ou está indisponível.");
+        }
+        const variantesValidas = variantesSelecionadas as NonNullable<(typeof variantesSelecionadas)[number]>[];
+        const tresSabores = item.saboresVarianteIds !== undefined;
+        if (tresSabores) ItemPedido.validarTresSabores(variantesValidas);
+        const varianteBase = variantesValidas[0]!;
+        const border = item.bordaId ? borderById.get(item.bordaId) : undefined;
+        if (item.bordaId && !border) throw new AppError(400, "INVALID_BORDER", "Uma das bordas não existe ou está indisponível.");
+        const precoUnitario = tresSabores
+          ? ItemPedido.calcularPrecoTresSabores(variantesValidas.map((variante) => variante.preco))
+          : varianteBase.preco;
+        const precoBorda = border?.preco ?? 0;
+        const linhaComanda = new ItemPedido(item.quantidade, precoUnitario, precoBorda);
+        const itemSubtotal = linhaComanda.subtotal;
+        subtotal += itemSubtotal;
+        return {
+          varianteId: varianteBase.id,
+          bordaId: border?.id ?? null,
+          quantidade: item.quantidade,
+          precoUnitario,
+          precoBorda,
+          subtotal: itemSubtotal,
+          observacao: item.observacao ?? null,
+          ...(tresSabores ? { sabores: { create: variantesValidas.map((variante, ordem) => ({ varianteId: variante.id, ordem: ordem + 1 })) } } : {}),
+        };
+      });
+      if (!Number.isSafeInteger(subtotal + fee)) throw new AppError(400, "ORDER_TOTAL_INVALID", "O total do pedido excede o limite permitido.");
+
+      return tx.pedido.create({
+        data: {
+          clienteId: cliente.id,
+          ...enderecoSnapshot,
+          tipoEntrega: dados.tipoEntrega as TipoEntrega,
+          pagamento: dados.pagamento as FormaPagamento,
+          observacao: dados.observacao ?? null,
+          subtotal,
+          taxaEntrega: fee,
+          total: subtotal + fee,
+          itens: { create: itens },
+        },
+        include: includePedido,
+      });
+    });
+  }
+
+  listarDoCliente(usuarioId: number) {
+    return prisma.pedido.findMany({ where: { cliente: { usuarioId } }, include: includePedido, orderBy: { criadoEm: "desc" } });
+  }
+
+  listarTodos() {
+    return prisma.pedido.findMany({ include: { ...includePedido, cliente: { select: { id: true, nome: true, telefone: true } } }, orderBy: { criadoEm: "desc" } });
+  }
+
+  async atualizarStatus(id: number, status: StatusInput, perfil: string) {
+    const pedido = await prisma.pedido.findUnique({ where: { id } });
+    if (!pedido) throw new AppError(404, "ORDER_NOT_FOUND", "O pedido solicitado não foi encontrado.");
+    const fluxo: Record<StatusPedido, StatusPedido[]> = {
+      PENDENTE: [StatusPedido.CONFIRMADO, StatusPedido.CANCELADO],
+      CONFIRMADO: [StatusPedido.EM_PREPARACAO, StatusPedido.CANCELADO],
+      EM_PREPARACAO: [StatusPedido.PRONTO],
+      PRONTO: pedido.tipoEntrega === "DELIVERY" ? [StatusPedido.SAIU_PARA_ENTREGA] : [StatusPedido.ENTREGUE],
+      SAIU_PARA_ENTREGA: [StatusPedido.ENTREGUE],
+      ENTREGUE: [],
+      CANCELADO: [],
+    };
+    const autorizados: Record<StatusInput, string[]> = {
+      CONFIRMADO: ["SUPER_ADMIN", "GERENTE", "ATENDENTE"],
+      CANCELADO: ["SUPER_ADMIN", "GERENTE", "ATENDENTE"],
+      EM_PREPARACAO: ["SUPER_ADMIN", "GERENTE", "COZINHA"],
+      PRONTO: ["SUPER_ADMIN", "GERENTE", "COZINHA"],
+      SAIU_PARA_ENTREGA: ["SUPER_ADMIN", "GERENTE", "ATENDENTE"],
+      ENTREGUE: ["SUPER_ADMIN", "GERENTE", "ATENDENTE"],
+    };
+    if (!autorizados[status].includes(perfil)) throw new AppError(403, "FORBIDDEN", "Seu perfil não pode realizar essa atualização.");
+    if (!fluxo[pedido.status].includes(status as StatusPedido)) throw new AppError(409, "INVALID_ORDER_TRANSITION", "Essa mudança de status não é permitida para o pedido.");
+    const atualizado = await prisma.pedido.updateMany({
+      where: { id, status: pedido.status },
+      data: { status: status as StatusPedido },
+    });
+    if (atualizado.count === 0) {
+      throw new AppError(409, "INVALID_ORDER_TRANSITION", "O pedido mudou de status; atualize os dados e tente novamente.");
+    }
+    return prisma.pedido.findUniqueOrThrow({ where: { id }, include: includePedido });
+  }
+}
+export default new PedidoService();

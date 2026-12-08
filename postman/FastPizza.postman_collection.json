@@ -1,0 +1,1096 @@
+{
+  "info": {
+    "_postman_id": "6d36da46-29ba-48aa-97a2-2f84b9356c33",
+    "name": "FastPizza API - testes locais",
+    "description": "Verificações locais da API FastPizza. Não cria produtos nem pedidos persistentes; usa o catálogo sem alterar os dados comerciais.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Saúde da API",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('API online', () => pm.response.to.have.status(200));",
+              "pm.test('Envelope de sucesso', () => pm.expect(pm.response.json().success).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listar produtos e preparar dados do catálogo",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/produtos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Produtos consultados', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Catálogo não vazio', () => pm.expect(body.data.length).to.be.above(0));",
+              "const p = body.data[0];",
+              "pm.environment.set('productId', p.id);",
+              "pm.environment.set('categoryId', p.categoriaId);",
+              "pm.environment.set('categoryName', p.categoria.nome);",
+              "pm.environment.set('productBody', JSON.stringify({codigo:p.codigo,nome:p.nome,descricao:p.descricao,ingredientes:p.ingredientes,imagem:p.imagem,disponivel:p.disponivel,categoriaId:p.categoriaId,variantes:p.variantes.map(v=>({nome:v.nome,preco:v.preco}))}));",
+              "if (p.variantes.length) pm.environment.set('variantId', p.variantes[0].id);",
+              "const numeric = body.data.filter(x=>x.codigo!==null&&x.codigo!==undefined&&Number.isFinite(Number(x.codigo))).map(x=>Number(x.codigo));",
+              "pm.test('Códigos numéricos ordenados', () => pm.expect(numeric).to.eql([...numeric].sort((a,b)=>a-b)));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar produto por ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/produtos/{{productId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Produto encontrado', () => pm.response.to.have.status(200));",
+              "pm.test('ID corresponde ao catálogo', () => pm.expect(pm.response.json().data.id).to.eql(Number(pm.environment.get('productId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listar categorias",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/categorias"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Categorias consultadas', () => pm.response.to.have.status(200));",
+              "pm.test('Resposta contém lista', () => pm.expect(pm.response.json().data).to.be.an('array'));",
+              "pm.test('Categoria usada pelo produto existe', () => pm.expect(pm.response.json().data.some(c=>c.id===Number(pm.environment.get('categoryId')))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listar produtos por categoria",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/produtos/categoria/{{categoryId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Filtro por categoria funciona', () => pm.response.to.have.status(200));",
+              "pm.test('Todos pertencem à categoria', () => pm.expect(pm.response.json().data.every(p=>p.categoriaId===Number(pm.environment.get('categoryId')))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listar bordas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/bordas"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Bordas consultadas', () => pm.response.to.have.status(200));",
+              "const b=pm.response.json().data[0];",
+              "pm.test('Preço em centavos', () => pm.expect(b.preco).to.be.a('number'));",
+              "pm.environment.set('borderId', b.id);",
+              "pm.environment.set('borderBody', JSON.stringify({codigo:b.codigo,nome:b.nome,preco:b.preco,disponivel:b.disponivel}));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar rodízio",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/rodizio"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rodízio disponível', () => pm.response.to.have.status(200));",
+              "pm.test('Preço em centavos', () => pm.expect(pm.response.json().data.precoAdulto).to.be.a('number'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login SUPER_ADMIN",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"admin@fastpizza.com\",\"senha\":\"{{seedPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/usuarios/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login do SUPER_ADMIN', () => pm.response.to.have.status(200));",
+              "pm.environment.set('adminToken', pm.response.json().data.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Atualizar produto com os mesmos dados atuais",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{productBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/produtos/{{productId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Atualização idempotente do produto', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Atualizar categoria com o mesmo nome",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"nome\":\"{{categoryName}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/categorias/{{categoryId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Atualização idempotente da categoria', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Atualizar borda com os mesmos dados atuais",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{borderBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/bordas/{{borderId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Atualização idempotente da borda', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar meu perfil",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/usuarios/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Perfil autenticado', () => pm.response.to.have.status(200));",
+              "pm.test('Hash nunca retornado', () => pm.expect(pm.response.text()).not.to.include('senha'));",
+              "pm.test('Perfil SUPER_ADMIN', () => pm.expect(pm.response.json().data.perfil).to.eql('SUPER_ADMIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listar usuários sem expor hashes",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/usuarios"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('SUPER_ADMIN lista usuários', () => pm.response.to.have.status(200));",
+              "pm.test('Hashes não aparecem', () => pm.expect(pm.response.text()).not.to.include('senha'));",
+              "const perfis=pm.response.json().data.map(u=>u.perfil);",
+              "pm.test('Perfis padrão do seed preparados', () => ['SUPER_ADMIN','GERENTE','ATENDENTE','CLIENTE'].forEach(p=>pm.expect(perfis).to.include(p)));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard administrativo",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/admin/dashboard"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Dashboard acessível ao SUPER_ADMIN', () => pm.response.to.have.status(200));",
+              "pm.test('Resumo possui indicadores', () => pm.expect(pm.response.json().data).to.have.property('pedidosEmAberto'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listar pedidos (admin)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/pedidos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Equipe consulta pedidos', () => pm.response.to.have.status(200));",
+              "pm.test('Pedidos retornados como lista', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "SUPER_ADMIN cria atendente de teste",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"nome\":\"Atendente Postman\",\"email\":\"postman-{{$timestamp}}@fastpizza.local\",\"senha\":\"{{seedPassword}}\",\"perfil\":\"ATENDENTE\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/usuarios/administradores"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('SUPER_ADMIN cria atendente', () => pm.response.to.have.status(201));",
+              "const user=pm.response.json().data;",
+              "pm.test('Resposta não contém hash', () => pm.expect(pm.response.text()).not.to.include('senha'));",
+              "pm.environment.set('temporaryAdminId', user.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar usuário por ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/usuarios/{{temporaryAdminId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('SUPER_ADMIN consulta usuário por ID', () => pm.response.to.have.status(200));",
+              "const u=pm.response.json().data;",
+              "pm.test('Resposta segura e ID correto', () => { pm.expect(u.id).to.eql(Number(pm.environment.get('temporaryAdminId'))); pm.expect(pm.response.text()).not.to.include('senha'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Atualizar dados do usuário de teste",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"nome\":\"Atendente Postman Atualizado\",\"email\":\"postman-edit-{{$timestamp}}@fastpizza.local\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/usuarios/{{temporaryAdminId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('SUPER_ADMIN atualiza nome e e-mail', () => pm.response.to.have.status(200));",
+              "const u=pm.response.json().data;",
+              "pm.test('Dados atualizados sem hash', () => { pm.expect(u.nome).to.eql('Atendente Postman Atualizado'); pm.expect(u.email).to.include('postman-edit-'); pm.expect(pm.response.text()).not.to.include('senha'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Excluir logicamente usuário de teste",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/usuarios/{{temporaryAdminId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('DELETE desativa conta preservando os dados', () => pm.response.to.have.status(200));",
+              "pm.test('Usuário fica inativo', () => pm.expect(pm.response.json().data.ativo).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirmar usuário desativado continua consultável",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/usuarios/{{temporaryAdminId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Usuário desativado foi preservado', () => pm.response.to.have.status(200));",
+              "pm.test('Conta permanece inativa e sem hash', () => { pm.expect(pm.response.json().data.ativo).to.eql(false); pm.expect(pm.response.text()).not.to.include('senha'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login CLIENTE",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"cliente@fastpizza.com\",\"senha\":\"{{seedPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/usuarios/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login do CLIENTE', () => pm.response.to.have.status(200));",
+              "pm.environment.set('clientToken', pm.response.json().data.token);",
+              "pm.test('CLIENTE não recebe perfil admin', () => pm.expect(pm.response.json().data.usuario.perfil).to.eql('CLIENTE'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Histórico do cliente",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{clientToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/pedidos/meus"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Cliente consulta próprio histórico', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delivery exige taxa configurada",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{clientToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"endereco\":\"Rua Teste\",\"numero\":\"1\",\"bairro\":\"Centro\",\"tipoEntrega\":\"DELIVERY\",\"pagamento\":\"PIX\",\"itens\":[{\"varianteId\":{{variantId}},\"quantidade\":1}]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/pedidos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Sem taxa, delivery retorna 503', () => pm.response.to.have.status(503));",
+              "pm.test('Código da configuração ausente', () => pm.expect(pm.response.json().code).to.eql('DELIVERY_FEE_NOT_CONFIGURED'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Usuário sem token recebe 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{apiUrl}}/usuarios/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rota protegida retorna 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "CLIENTE não lista usuários",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{clientToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/usuarios"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Acesso administrativo negado', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cadastro de administrador exige autenticação",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/usuarios/administradores"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Cadastro admin sem token retorna 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validação bloqueia criação inválida de produto",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/produtos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Produto inválido retorna 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validação bloqueia criação inválida de categoria",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/categorias"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Categoria inválida retorna 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validação bloqueia criação inválida de borda",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/bordas"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Borda inválida retorna 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Excluir produto inexistente sem alterar catálogo",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/produtos/2147483647"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Produto inexistente retorna 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Excluir categoria inexistente sem alterar catálogo",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/categorias/2147483647"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Categoria inexistente retorna 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Excluir borda inexistente sem alterar catálogo",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{apiUrl}}/bordas/2147483647"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Borda inexistente retorna 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cadastro público não aceita CLIENTE sem dados válidos",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"nome\":\"X\",\"email\":\"invalido\",\"senha\":\"123\",\"perfil\":\"SUPER_ADMIN\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{apiUrl}}/usuarios/cadastro"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Validação bloqueia dados inválidos', () => pm.response.to.have.status(400));",
+              "pm.test('Erro padronizado', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rota inexistente retorna 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{apiUrl}}/rota-que-nao-existe"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rota desconhecida retorna 404', () => pm.response.to.have.status(404));",
+              "pm.test('Erro padronizado', () => pm.expect(pm.response.json().code).to.eql('ROUTE_NOT_FOUND'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

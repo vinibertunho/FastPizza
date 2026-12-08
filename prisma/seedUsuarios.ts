@@ -15,6 +15,11 @@ async function main() {
         throw new Error("Configure a SEED_PASSWORD no arquivo .env.");
     }
 
+    const telefoneCliente = process.env.SEED_CLIENTE_TELEFONE?.trim();
+    if (!telefoneCliente || telefoneCliente.length < 8) {
+        throw new Error("Configure um telefone de teste em SEED_CLIENTE_TELEFONE no arquivo .env.");
+    }
+
     const senhaHash = await bcrypt.hash(senha, 12);
 
     const usuarios = [
@@ -34,11 +39,6 @@ async function main() {
             perfil: Perfil.ATENDENTE
         },
         {
-            nome: "Cozinha FastPizza",
-            email: "cozinha@fastpizza.com",
-            perfil: Perfil.COZINHA
-        },
-        {
             nome: "Cliente FastPizza",
             email: "cliente@fastpizza.com",
             perfil: Perfil.CLIENTE
@@ -50,10 +50,16 @@ async function main() {
         const existente = await prisma.usuario.findUnique({
             where: {
                 email: usuario.email
-            }
+            },
+            include: { cliente: true }
         });
 
         if (existente) {
+            if (usuario.perfil === Perfil.CLIENTE && !existente.cliente) {
+                await prisma.cliente.create({
+                    data: { nome: existente.nome, telefone: telefoneCliente, usuarioId: existente.id }
+                });
+            }
             console.log(
                 `[INFO] Usuário já cadastrado: ${usuario.email}`
             );
@@ -66,7 +72,10 @@ async function main() {
                 email: usuario.email,
                 senha: senhaHash,
                 perfil: usuario.perfil,
-                ativo: true
+                ativo: true,
+                ...(usuario.perfil === Perfil.CLIENTE
+                    ? { cliente: { create: { nome: usuario.nome, telefone: telefoneCliente } } }
+                    : {})
             }
         });
 

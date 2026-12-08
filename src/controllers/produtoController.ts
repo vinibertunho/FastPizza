@@ -1,75 +1,74 @@
-import { Request, Response } from "express";
+import type { RequestHandler } from "express";
 import produtoService from "../services/produtoService";
+import { produtoSchema } from "../schemas/catalogoSchema";
+import { sucesso } from "../utils/apiResponse";
+import AppError from "../errors/AppError";
 
-class ProdutoController {
-
-    async listar(req: Request, res: Response) {
-        try {
-            const produtos = await produtoService.listar();
-
-            return res.status(200).json(produtos);
-
-        } catch (error) {
-            console.error(error);
-
-            return res.status(500).json({
-                message: "Erro ao listar produtos"
-            });
-        }
-    }
-
-    async buscarPorId(req: Request, res: Response) {
-        try {
-            const id = Number(req.params.id);
-
-            if (!Number.isSafeInteger(id) || id <= 0) {
-                return res.status(400).json({
-                    message: "ID inválido"
-                });
-            }
-
-            const produto = await produtoService.buscarPorId(id);
-
-            if (!produto) {
-                return res.status(404).json({
-                    message: "Produto não encontrado"
-                });
-            }
-
-            return res.status(200).json(produto);
-
-        } catch (error) {
-            console.error(error);
-
-            return res.status(500).json({
-                message: "Erro ao buscar produto"
-            });
-        }
-    }
-
-    async buscarPorCategoria(req: Request, res: Response) {
-        try {
-            const categoriaId = Number(req.params.categoriaId);
-
-            if (!Number.isSafeInteger(categoriaId) || categoriaId <= 0) {
-                return res.status(400).json({
-                    message: "Categoria inválida"
-                });
-            }
-
-            const produtos =
-                await produtoService.buscarPorCategoria(categoriaId);
-
-            return res.status(200).json(produtos);
-
-        } catch (error) {
-            console.error(error);
-
-            return res.status(500).json({
-                message: "Erro ao buscar categoria"
-            });
-        }
-    }
+function idValido(valor: unknown, entidade: string): number {
+  const id = Number(Array.isArray(valor) ? valor[0] : valor);
+  if (!Number.isSafeInteger(id) || id <= 0)
+    throw new AppError(
+      400,
+      "INVALID_ID",
+      `O identificador de ${entidade} é inválido.`,
+    );
+  return id;
 }
 
+class ProdutoController {
+  listar: RequestHandler = async (_req, res) =>
+    sucesso(
+      res,
+      200,
+      "Produtos consultados com sucesso.",
+      await produtoService.listar(),
+    );
+  buscarPorId: RequestHandler = async (req, res) =>
+    sucesso(
+      res,
+      200,
+      "Produto consultado com sucesso.",
+      await produtoService.buscarPorId(idValido(req.params.id, "produto")),
+    );
+  buscarPorIdAdmin: RequestHandler = async (req, res) =>
+    sucesso(
+      res,
+      200,
+      "Produto consultado com sucesso.",
+      await produtoService.buscarPorId(
+        idValido(req.params.id, "produto"),
+        true,
+      ),
+    );
+  buscarPorCategoria: RequestHandler = async (req, res) =>
+    sucesso(
+      res,
+      200,
+      "Produtos consultados com sucesso.",
+      await produtoService.buscarPorCategoria(
+        idValido(req.params.categoriaId, "categoria"),
+      ),
+    );
+  criar: RequestHandler = async (req, res) =>
+    sucesso(
+      res,
+      201,
+      "Produto cadastrado com sucesso.",
+      await produtoService.criar(produtoSchema.parse(req.body)),
+    );
+  atualizar: RequestHandler = async (req, res) =>
+    sucesso(
+      res,
+      200,
+      "Produto atualizado com sucesso.",
+      await produtoService.atualizar(
+        idValido(req.params.id, "produto"),
+        produtoSchema.parse(req.body),
+      ),
+    );
+  remover: RequestHandler = async (req, res) => {
+    await produtoService.remover(idValido(req.params.id, "produto"));
+    return sucesso(res, 200, "Produto removido com sucesso.", null);
+  };
+}
 export default new ProdutoController();

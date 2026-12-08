@@ -1,0 +1,804 @@
+{
+  "info": {
+    "_postman_id": "f2c06df2-cd22-4af4-a82f-3d6a0fbecfb",
+    "name": "FastPizza API - documentação CRUD",
+    "description": "Documentação executável do CRUD de usuários, produtos, categorias e bordas. Requer a API local e o ambiente FastPizza.local. Os requests POST, PUT/PATCH e DELETE alteram o banco real; siga a sequência e use somente os registros de documentação.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "crudCategoryId",
+      "value": ""
+    },
+    {
+      "key": "crudProductId",
+      "value": ""
+    },
+    {
+      "key": "crudBorderId",
+      "value": ""
+    },
+    {
+      "key": "crudUsuarioId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Autenticação",
+      "description": {
+        "content": "Faça login com um SUPER_ADMIN. O token fica salvo como variável do ambiente adminToken e é usado nas rotas protegidas.",
+        "type": "text/markdown"
+      },
+      "item": [
+        {
+          "name": "Login SUPER_ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{adminEmail}}\",\"senha\":\"{{seedPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiUrl}}/usuarios/login",
+            "description": {
+              "content": "Autentica um usuário ativo. Configure adminEmail e seedPassword no ambiente local. Sucesso: 200 com token JWT e dados públicos do usuário. Falhas: 401 INVALID_CREDENTIALS; 429 LOGIN_RATE_LIMIT.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login com sucesso',()=>pm.response.to.have.status(200));",
+                  "pm.environment.set('adminToken',pm.response.json().data.token);",
+                  "pm.test('Resposta não expõe senha',()=>pm.expect(pm.response.text()).not.to.include('senha'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - CRUD de categorias",
+      "description": {
+        "content": "Leitura pública. POST, PUT e DELETE exigem SUPER_ADMIN ou GERENTE. Execute antes do CRUD de produtos; apague os produtos de documentação antes de tentar apagar a categoria.",
+        "type": "text/markdown"
+      },
+      "item": [
+        {
+          "name": "Create - criar categoria",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nome\":\"Categoria Docs {{$timestamp}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiUrl}}/categorias",
+            "description": {
+              "content": "Cria uma categoria. Sucesso: 201. O script guarda data.id na variável de coleção crudCategoryId. Erros: 400 VALIDATION_ERROR; 409 DUPLICATE_RECORD.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Categoria criada',()=>pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('crudCategoryId',String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read - listar categorias",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{apiUrl}}/categorias",
+            "description": {
+              "content": "Lista categorias com contagem de produtos. Sucesso: 200 e data como lista.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lista de categorias',()=>pm.response.to.have.status(200));",
+                  "pm.test('data é uma lista',()=>pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update - renomear categoria",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nome\":\"Categoria Docs Atualizada {{$timestamp}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiUrl}}/categorias/{{crudCategoryId}}",
+            "description": {
+              "content": "Substitui o nome da categoria pelo valor informado. Sucesso: 200. Erros: 400 VALIDATION_ERROR; 404 CATEGORY_NOT_FOUND; 409 DUPLICATE_RECORD.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Categoria atualizada',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - CRUD de produtos",
+      "description": {
+        "content": "Listagem e leitura são públicas. POST, PUT e DELETE exigem SUPER_ADMIN ou GERENTE. Preços de variantes são inteiros em centavos; crudCategoryId precisa existir.",
+        "type": "text/markdown"
+      },
+      "item": [
+        {
+          "name": "Create - criar produto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"codigo\":\"DOC-{{$timestamp}}\",\"nome\":\"Produto de documentação\",\"descricao\":\"Registro temporário criado pela coleção CRUD do Postman.\",\"ingredientes\":[\"Mussarela\"],\"imagem\":null,\"disponivel\":true,\"categoriaId\":{{crudCategoryId}},\"variantes\":[{\"nome\":\"Média\",\"preco\":3500}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiUrl}}/produtos",
+            "description": {
+              "content": "Cria um produto com ao menos uma variante. Sucesso: 201. O script salva data.id como crudProductId. Erros: 400 VALIDATION_ERROR; 409 RELATED_RECORD_EXISTS se a categoria não existir.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Produto criado',()=>pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('crudProductId',String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read - listar produtos disponíveis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{apiUrl}}/produtos",
+            "description": {
+              "content": "Lista produtos disponíveis e variantes; códigos numéricos vêm em ordem numérica. Sucesso: 200.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Produtos listados',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read - consultar produto por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{apiUrl}}/produtos/{{crudProductId}}",
+            "description": {
+              "content": "Consulta um produto disponível pelo ID. Sucesso: 200. Erro: 404 PRODUCT_NOT_FOUND para produto inexistente ou indisponível.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Produto consultado',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read - consultar produto indisponível (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{apiUrl}}/produtos/gerenciamento/{{crudProductId}}",
+            "description": {
+              "content": "Rota de gerenciamento, exclusiva para SUPER_ADMIN ou GERENTE. Permite consultar também produtos indisponíveis. Sucesso: 200; erro: 404 PRODUCT_NOT_FOUND.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Consulta administrativa do produto',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update - atualizar produto",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"codigo\":\"DOC-{{$timestamp}}\",\"nome\":\"Produto de documentação atualizado\",\"descricao\":\"Produto usado para demonstrar o PUT completo.\",\"ingredientes\":[\"Mussarela\",\"Tomate\"],\"imagem\":null,\"disponivel\":true,\"categoriaId\":{{crudCategoryId}},\"variantes\":[{\"nome\":\"Média\",\"preco\":3900}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiUrl}}/produtos/{{crudProductId}}",
+            "description": {
+              "content": "PUT substitui os dados do produto. Envie todos os campos obrigatórios, incluindo crudCategoryId e ao menos uma variante. Variantes com o mesmo nome são atualizadas; novas variantes são adicionadas. Preço em centavos. Sucesso: 200. Erro: 404 PRODUCT_NOT_FOUND; 409 RELATED_RECORD_EXISTS se a categoria não existir.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Produto atualizado',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete - remover produto",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{apiUrl}}/produtos/{{crudProductId}}",
+            "description": {
+              "content": "Remove definitivamente o produto. Execute antes de apagar a categoria. Sucesso: 200. Erros: 404 PRODUCT_NOT_FOUND; 409 PRODUCT_IN_USE se houver itens de pedido relacionados.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Produto removido',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - CRUD de bordas",
+      "description": {
+        "content": "Leitura pública. Escrita exige SUPER_ADMIN ou GERENTE. A exclusão é física e falha se a borda estiver ligada a itens de pedidos.",
+        "type": "text/markdown"
+      },
+      "item": [
+        {
+          "name": "Create - criar borda",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"codigo\":\"DOC-{{$timestamp}}\",\"nome\":\"Borda Docs {{$timestamp}}\",\"preco\":800,\"disponivel\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiUrl}}/bordas",
+            "description": {
+              "content": "Cria uma borda. Sucesso: 201 e o script salva o ID em crudBorderId. Preço inteiro em centavos. Erros: 400 VALIDATION_ERROR; 409 DUPLICATE_RECORD.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Borda criada',()=>pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('crudBorderId',String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read - listar bordas disponíveis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{apiUrl}}/bordas",
+            "description": {
+              "content": "Lista bordas disponíveis. Sucesso: 200.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Bordas listadas',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update - atualizar borda",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"codigo\":\"DOC-{{$timestamp}}\",\"nome\":\"Borda Docs Atualizada {{$timestamp}}\",\"preco\":900,\"disponivel\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiUrl}}/bordas/{{crudBorderId}}",
+            "description": {
+              "content": "Atualiza os dados da borda. Sucesso: 200. Erros: 404 BORDER_NOT_FOUND; 409 DUPLICATE_RECORD.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Borda atualizada',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete - remover borda",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{apiUrl}}/bordas/{{crudBorderId}}",
+            "description": {
+              "content": "Remove definitivamente a borda se não houver item de pedido associado. Sucesso: 200. Erro: 409 BORDER_IN_USE; nesse caso, use PUT com disponivel:false.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Borda removida',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - CRUD de usuários",
+      "description": {
+        "content": "Todas as rotas de gerenciamento nesta pasta exigem SUPER_ADMIN. O DELETE é lógico: desativa a conta para bloquear o login e preservar pedidos e histórico.",
+        "type": "text/markdown"
+      },
+      "item": [
+        {
+          "name": "Create - cadastrar cliente (público)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nome\":\"Cliente Docs\",\"email\":\"cliente-docs-{{$timestamp}}@fastpizza.local\",\"senha\":\"{{seedPassword}}\",\"telefone\":\"11{{$timestamp}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiUrl}}/usuarios/cadastro",
+            "description": {
+              "content": "Cadastro público cria somente CLIENTE e seu perfil de cliente. Exige nome, e-mail, senha com ao menos 8 caracteres e telefone. O script guarda data.id em crudClienteUsuarioId. Sucesso: 201. Erros: 400 VALIDATION_ERROR; 409 DUPLICATE_RECORD.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cliente cadastrado',()=>pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('crudClienteUsuarioId',String(pm.response.json().data.id));",
+                  "pm.test('Resposta não expõe senha',()=>pm.expect(pm.response.text()).not.to.include('senha'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create - criar usuário administrativo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nome\":\"Atendente Docs\",\"email\":\"postman-{{$timestamp}}@fastpizza.local\",\"senha\":\"{{seedPassword}}\",\"perfil\":\"ATENDENTE\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiUrl}}/usuarios/administradores",
+            "description": {
+              "content": "Cria usuário com perfil SUPER_ADMIN, GERENTE, ATENDENTE ou COZINHA. Configure seedPassword no ambiente local. O script salva o id em crudUsuarioId. Sucesso: 201. Erros: 400 VALIDATION_ERROR; 409 DUPLICATE_RECORD. A resposta nunca inclui senha ou hash.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Usuário criado',()=>pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('crudUsuarioId',String(pm.response.json().data.id));",
+                  "pm.test('Resposta não contém senha',()=>pm.expect(pm.response.text()).not.to.include('senha'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read - listar usuários",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiUrl}}/usuarios",
+            "description": {
+              "content": "Lista os usuários em ordem alfabética. Sucesso: 200. Erro: 403 FORBIDDEN sem perfil SUPER_ADMIN.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Usuários listados',()=>pm.response.to.have.status(200));",
+                  "pm.test('Resposta não expõe hash',()=>pm.expect(pm.response.text()).not.to.include('senha'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read - consultar usuário por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiUrl}}/usuarios/{{crudUsuarioId}}",
+            "description": {
+              "content": "Consulta um usuário pelo ID, inclusive se estiver desativado. Sucesso: 200. Erro: 404 USER_NOT_FOUND.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Usuário consultado',()=>pm.response.to.have.status(200));",
+                  "pm.test('Resposta não expõe hash',()=>pm.expect(pm.response.text()).not.to.include('senha'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update - atualizar usuário",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nome\":\"Atendente Docs Atualizado\",\"email\":\"postman-edit-{{$timestamp}}@fastpizza.local\",\"senha\":\"{{seedPassword}}\",\"perfil\":\"ATENDENTE\",\"ativo\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiUrl}}/usuarios/{{crudUsuarioId}}",
+            "description": {
+              "content": "Atualização parcial: envie somente os campos que deseja alterar. Campos disponíveis: nome, email, senha, perfil, ativo e telefone para usuário vinculado a cliente. A senha é armazenada com hash. Sucesso: 200. Erros: 400 VALIDATION_ERROR; 404 USER_NOT_FOUND; 409 DUPLICATE_RECORD, LAST_SUPER_ADMIN ou CANNOT_REMOVE_OWN_ACCESS.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Usuário atualizado',()=>pm.response.to.have.status(200));",
+                  "pm.test('Resposta não expõe hash',()=>pm.expect(pm.response.text()).not.to.include('senha'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete - desativar usuário",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{apiUrl}}/usuarios/{{crudUsuarioId}}",
+            "description": {
+              "content": "Desativa o usuário sem apagar o registro. Use GET por ID depois para confirmar ativo:false. Sucesso: 200. Erros: 404 USER_NOT_FOUND; 409 LAST_SUPER_ADMIN ou CANNOT_REMOVE_OWN_ACCESS.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Usuário desativado',()=>pm.response.to.have.status(200));",
+                  "pm.test('Conta inativa',()=>pm.expect(pm.response.json().data.ativo).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read - confirmar usuário desativado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiUrl}}/usuarios/{{crudUsuarioId}}",
+            "description": {
+              "content": "Confirma que o usuário desativado continua salvo para manter o histórico. Sucesso: 200, data.ativo=false.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Usuário preservado e inativo',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().data.ativo).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete - desativar cliente de documentação",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{apiUrl}}/usuarios/{{crudClienteUsuarioId}}",
+            "description": {
+              "content": "Desativa logicamente o cliente de teste criado pelo request de cadastro público. A conta continua no banco para preservar o histórico. Exige SUPER_ADMIN. Sucesso: 200.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cliente de documentação desativado',()=>pm.response.to.have.status(200));",
+                  "pm.test('Conta ficou inativa',()=>pm.expect(pm.response.json().data.ativo).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Limpeza de categoria",
+      "description": {
+        "content": "Execute depois de excluir o produto de documentação; a categoria não pode ser removida enquanto houver produtos vinculados.",
+        "type": "text/markdown"
+      },
+      "item": [
+        {
+          "name": "Delete - remover categoria",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{apiUrl}}/categorias/{{crudCategoryId}}",
+            "description": {
+              "content": "Remove definitivamente a categoria. Execute somente depois de excluir os produtos ligados a ela. Sucesso: 200. Erros: 404 CATEGORY_NOT_FOUND; 409 CATEGORY_IN_USE.",
+              "type": "text/markdown"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Categoria removida',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

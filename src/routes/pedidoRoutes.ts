@@ -1,0 +1,10 @@
+import { Router } from "express";
+import controller from "../controllers/pedidoController";
+import { autenticar, autorizar } from "../middlewares/authMiddleware";
+const router = Router();
+router.use(autenticar);
+router.post("/", autorizar("CLIENTE"), controller.criar);
+router.get("/meus", autorizar("CLIENTE"), controller.meus);
+router.get("/", autorizar("SUPER_ADMIN", "GERENTE", "ATENDENTE", "COZINHA"), controller.listar);
+router.patch("/:id/status", autorizar("SUPER_ADMIN", "GERENTE", "ATENDENTE", "COZINHA"), controller.atualizarStatus);
+export default router;
