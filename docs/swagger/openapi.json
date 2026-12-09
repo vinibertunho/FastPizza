@@ -1,0 +1,201 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "FastPizza API",
+    "version": "1.0.0",
+    "description": "API de gestão e delivery da FastPizza. Valores monetários são inteiros em centavos. Pedidos não aceitam totais calculados pelo cliente. As respostas usam o envelope { success, statusCode, message, data }; erros também incluem code."
+  },
+  "servers": [
+    { "url": "/", "description": "Origem atual da API" }
+  ],
+  "tags": [
+    { "name": "Status" },
+    { "name": "Usuários" },
+    { "name": "Produtos" },
+    { "name": "Categorias" },
+    { "name": "Bordas" },
+    { "name": "Endereços" },
+    { "name": "Pedidos" },
+    { "name": "Administração" },
+    { "name": "Rodízio" }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": ["Status"], "summary": "Verifica se a API está online", "responses": {
+          "200": { "description": "API online", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Success" } } } }
+        }
+      }
+    },
+    "/api/usuarios/cadastro": {
+      "post": {
+        "tags": ["Usuários"], "summary": "Cadastra cliente", "description": "Cadastro público sempre cria perfil CLIENTE.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CadastroCliente" } } } }, "responses": {
+          "201": { "description": "Cadastro realizado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Success" } } } },
+          "400": { "$ref": "#/components/responses/ValidationError" }, "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/usuarios/login": {
+      "post": {
+        "tags": ["Usuários"], "summary": "Autentica usuário", "description": "Retorna token JWT. Há limite local de tentativas de login.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Login" } } } }, "responses": {
+          "200": { "description": "Login realizado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Success" } } } },
+          "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "429": { "description": "Limite de tentativas excedido" }
+        }
+      }
+    },
+    "/api/usuarios/me": {
+      "get": {
+        "tags": ["Usuários"], "summary": "Consulta o usuário autenticado", "security": [{ "bearerAuth": [] }], "responses": {
+          "200": { "description": "Perfil consultado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Success" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/usuarios": {
+      "get": {
+        "tags": ["Usuários"], "summary": "Lista usuários", "description": "Somente SUPER_ADMIN.", "security": [{ "bearerAuth": [] }], "responses": {
+          "200": { "description": "Lista de usuários" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/api/usuarios/administradores": {
+      "post": {
+        "tags": ["Usuários"], "summary": "Cria usuário administrativo", "description": "Somente SUPER_ADMIN.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NovoAdministrador" } } } }, "responses": {
+          "201": { "description": "Administrador cadastrado" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/usuarios/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": {
+        "tags": ["Usuários"], "summary": "Consulta usuário por ID", "description": "Somente SUPER_ADMIN.", "security": [{ "bearerAuth": [] }], "responses": {
+          "200": { "description": "Usuário consultado" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Usuários"], "summary": "Atualiza usuário", "description": "Somente SUPER_ADMIN. A senha nunca é devolvida na resposta.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AtualizarUsuario" } } } }, "responses": {
+          "200": { "description": "Usuário atualizado" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "tags": ["Usuários"], "summary": "Desativa usuário", "description": "Exclusão lógica; somente SUPER_ADMIN.", "security": [{ "bearerAuth": [] }], "responses": {
+          "200": { "description": "Usuário desativado" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/produtos": {
+      "get": {
+        "tags": ["Produtos"], "summary": "Lista produtos disponíveis", "responses": { "200": { "description": "Produtos ordenados pelo código do cardápio" } }
+      },
+      "post": {
+        "tags": ["Produtos"], "summary": "Cadastra produto", "description": "SUPER_ADMIN ou GERENTE. Preços em centavos.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProdutoInput" } } } }, "responses": {
+          "201": { "description": "Produto cadastrado" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/produtos/categoria/{categoriaId}": {
+      "get": {
+        "tags": ["Produtos"], "summary": "Lista produtos por categoria", "parameters": [{ "name": "categoriaId", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }], "responses": { "200": { "description": "Produtos disponíveis da categoria" } }
+      }
+    },
+    "/api/produtos/gerenciamento/{id}": {
+      "get": {
+        "tags": ["Produtos"], "summary": "Consulta produto para gerenciamento", "description": "SUPER_ADMIN ou GERENTE; inclui produto indisponível.", "security": [{ "bearerAuth": [] }], "parameters": [{ "$ref": "#/components/parameters/Id" }], "responses": {
+          "200": { "description": "Produto consultado" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/produtos/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": { "tags": ["Produtos"], "summary": "Consulta produto disponível", "responses": { "200": { "description": "Produto consultado" }, "404": { "$ref": "#/components/responses/NotFound" } } },
+      "put": {
+        "tags": ["Produtos"], "summary": "Atualiza produto", "description": "SUPER_ADMIN ou GERENTE. Envie todos os dados do produto. Variantes existentes com mesmo nome são atualizadas e variantes novas são adicionadas.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProdutoInput" } } } }, "responses": {
+          "200": { "description": "Produto atualizado" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "tags": ["Produtos"], "summary": "Remove produto", "description": "SUPER_ADMIN ou GERENTE. Exclusão física; falha quando há itens de pedidos relacionados.", "security": [{ "bearerAuth": [] }], "responses": {
+          "200": { "description": "Produto removido" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/categorias": {
+      "get": { "tags": ["Categorias"], "summary": "Lista categorias", "responses": { "200": { "description": "Categorias e contagem de produtos" } } },
+      "post": { "tags": ["Categorias"], "summary": "Cadastra categoria", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoriaInput" } } } }, "responses": { "201": { "description": "Categoria cadastrada" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } } }
+    },
+    "/api/categorias/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "put": { "tags": ["Categorias"], "summary": "Atualiza categoria", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoriaInput" } } } }, "responses": { "200": { "description": "Categoria atualizada" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" } } },
+      "delete": { "tags": ["Categorias"], "summary": "Remove categoria", "description": "Exclusão física; não é possível remover categoria com produtos associados.", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Categoria removida" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" } } }
+    },
+    "/api/bordas": {
+      "get": { "tags": ["Bordas"], "summary": "Lista bordas disponíveis", "responses": { "200": { "description": "Bordas disponíveis" } } },
+      "post": { "tags": ["Bordas"], "summary": "Cadastra borda", "description": "Preços em centavos.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BordaInput" } } } }, "responses": { "201": { "description": "Borda cadastrada" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } } }
+    },
+    "/api/bordas/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "put": { "tags": ["Bordas"], "summary": "Atualiza borda", "description": "Preço em centavos.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BordaInput" } } } }, "responses": { "200": { "description": "Borda atualizada" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" } } },
+      "delete": { "tags": ["Bordas"], "summary": "Remove borda", "description": "Exclusão física; bordas usadas em pedidos não podem ser removidas.", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Borda removida" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" } } }
+    },
+    "/api/enderecos/cep/{cep}": {
+      "get": { "tags": ["Endereços"], "summary": "Consulta CEP no ViaCEP", "description": "Requer CLIENTE autenticado. Aceita CEP no formato 00000000 ou 00000-000.", "security": [{ "bearerAuth": [] }], "parameters": [{ "name": "cep", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^\\d{5}-?\\d{3}$" } }], "responses": { "200": { "description": "Dados do endereço" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "502": { "description": "ViaCEP indisponível" } } }
+    },
+    "/api/enderecos": {
+      "get": { "tags": ["Endereços"], "summary": "Lista endereços do cliente", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Endereços do cliente autenticado" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } } },
+      "post": { "tags": ["Endereços"], "summary": "Cadastra endereço", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EnderecoInput" } } } }, "responses": { "201": { "description": "Endereço cadastrado" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } } }
+    },
+    "/api/enderecos/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": { "tags": ["Endereços"], "summary": "Consulta endereço do cliente", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Endereço consultado" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } } },
+      "patch": { "tags": ["Endereços"], "summary": "Atualiza endereço", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AtualizarEndereco" } } } }, "responses": { "200": { "description": "Endereço atualizado" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" } } },
+      "delete": { "tags": ["Endereços"], "summary": "Remove endereço", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Endereço removido" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" } } }
+    },
+    "/api/pedidos": {
+      "post": { "tags": ["Pedidos"], "summary": "Cria pedido", "description": "CLIENTE autenticado. O servidor calcula os valores em centavos. Para três sabores, envie três variantes distintas do mesmo tamanho; o preço aplicado é a média arredondada ao centavo. A taxa de entrega depende de DELIVERY_FEE_CENTS.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NovoPedido" } } } }, "responses": { "201": { "description": "Pedido registrado" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "503": { "description": "Taxa de entrega não configurada" } } },
+      "get": { "tags": ["Pedidos"], "summary": "Lista todos os pedidos", "description": "SUPER_ADMIN, GERENTE, ATENDENTE ou COZINHA.", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Pedidos" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } } }
+    },
+    "/api/pedidos/meus": {
+      "get": { "tags": ["Pedidos"], "summary": "Lista pedidos do cliente autenticado", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Pedidos do cliente" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } } }
+    },
+    "/api/pedidos/{id}/status": {
+      "patch": { "tags": ["Pedidos"], "summary": "Atualiza status do pedido", "description": "Perfis autorizados variam por transição. O servidor valida o fluxo; pedidos RETIRADA passam de PRONTO para ENTREGUE e pedidos DELIVERY para SAIU_PARA_ENTREGA.", "security": [{ "bearerAuth": [] }], "parameters": [{ "$ref": "#/components/parameters/Id" }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AtualizarStatusPedido" } } } }, "responses": { "200": { "description": "Status atualizado" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" } } }
+    },
+    "/api/admin/dashboard": {
+      "get": { "tags": ["Administração"], "summary": "Consulta resumo administrativo", "description": "SUPER_ADMIN ou GERENTE. Total financeiro em centavos.", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Resumo do dashboard" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } } }
+    },
+    "/api/rodizio": {
+      "get": { "tags": ["Rodízio"], "summary": "Consulta informações de rodízio", "responses": { "200": { "description": "Configuração ativa de rodízio" }, "404": { "$ref": "#/components/responses/NotFound" } } }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT", "description": "Use o token retornado pelo endpoint de login." }
+    },
+    "parameters": {
+      "Id": { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+    },
+    "responses": {
+      "ValidationError": { "description": "Entrada inválida", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Unauthorized": { "description": "Autenticação ausente ou inválida", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Forbidden": { "description": "Perfil sem permissão", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "NotFound": { "description": "Registro não encontrado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Conflict": { "description": "Conflito com registro existente ou relacionado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "schemas": {
+      "Success": { "type": "object", "required": ["success", "statusCode", "message", "data"], "properties": { "success": { "type": "boolean", "example": true }, "statusCode": { "type": "integer", "example": 200 }, "message": { "type": "string" }, "data": { "nullable": true } } },
+      "Error": { "type": "object", "required": ["success", "statusCode", "code", "message"], "properties": { "success": { "type": "boolean", "example": false }, "statusCode": { "type": "integer", "example": 400 }, "code": { "type": "string", "example": "VALIDATION_ERROR" }, "message": { "type": "string" } } },
+      "CadastroCliente": { "type": "object", "additionalProperties": false, "required": ["nome", "email", "senha", "telefone"], "properties": { "nome": { "type": "string", "minLength": 2, "maxLength": 120 }, "email": { "type": "string", "format": "email" }, "senha": { "type": "string", "minLength": 8, "maxLength": 72 }, "telefone": { "type": "string", "minLength": 8, "maxLength": 20 } } },
+      "Login": { "type": "object", "additionalProperties": false, "required": ["email", "senha"], "properties": { "email": { "type": "string", "format": "email" }, "senha": { "type": "string", "minLength": 1, "maxLength": 72 } } },
+      "NovoAdministrador": { "type": "object", "additionalProperties": false, "required": ["nome", "email", "senha", "perfil"], "properties": { "nome": { "type": "string", "minLength": 2, "maxLength": 120 }, "email": { "type": "string", "format": "email" }, "senha": { "type": "string", "minLength": 8, "maxLength": 72 }, "perfil": { "type": "string", "enum": ["SUPER_ADMIN", "GERENTE", "ATENDENTE", "COZINHA"] } }, "description": "Somente SUPER_ADMIN pode criar administradores." },
+      "AtualizarUsuario": { "type": "object", "minProperties": 1, "additionalProperties": false, "properties": { "nome": { "type": "string", "minLength": 2, "maxLength": 120 }, "email": { "type": "string", "format": "email" }, "senha": { "type": "string", "minLength": 8, "maxLength": 72 }, "telefone": { "type": "string", "minLength": 8, "maxLength": 20 }, "perfil": { "type": "string", "enum": ["SUPER_ADMIN", "GERENTE", "ATENDENTE", "COZINHA", "CLIENTE"] }, "ativo": { "type": "boolean" } } },
+      "VarianteInput": { "type": "object", "additionalProperties": false, "required": ["nome", "preco"], "properties": { "nome": { "type": "string", "minLength": 1, "maxLength": 40 }, "preco": { "type": "integer", "minimum": 0, "description": "Preço em centavos." } } },
+      "ProdutoInput": { "type": "object", "additionalProperties": false, "required": ["nome", "categoriaId", "variantes"], "properties": { "codigo": { "type": "string", "nullable": true, "maxLength": 30 }, "nome": { "type": "string", "minLength": 1, "maxLength": 160 }, "descricao": { "type": "string", "nullable": true, "maxLength": 1000 }, "ingredientes": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 100 } }, "imagem": { "type": "string", "format": "uri", "nullable": true }, "disponivel": { "type": "boolean", "default": true }, "categoriaId": { "type": "integer", "minimum": 1 }, "variantes": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/VarianteInput" } } } },
+      "CategoriaInput": { "type": "object", "additionalProperties": false, "required": ["nome"], "properties": { "nome": { "type": "string", "minLength": 1, "maxLength": 100 } } },
+      "BordaInput": { "type": "object", "additionalProperties": false, "required": ["nome", "preco"], "properties": { "codigo": { "type": "string", "nullable": true, "maxLength": 30 }, "nome": { "type": "string", "minLength": 1, "maxLength": 100 }, "preco": { "type": "integer", "minimum": 0, "description": "Preço em centavos." }, "disponivel": { "type": "boolean", "default": true } } },
+      "EnderecoInput": { "type": "object", "additionalProperties": false, "required": ["cep", "logradouro", "numero", "bairro", "cidade", "uf"], "properties": { "apelido": { "type": "string", "minLength": 1, "maxLength": 60 }, "cep": { "type": "string", "pattern": "^(?:\\d{8}|\\d{5}-\\d{3})$" }, "logradouro": { "type": "string", "minLength": 2, "maxLength": 200 }, "numero": { "type": "string", "minLength": 1, "maxLength": 30 }, "complemento": { "type": "string", "maxLength": 120 }, "bairro": { "type": "string", "minLength": 2, "maxLength": 120 }, "cidade": { "type": "string", "minLength": 2, "maxLength": 120 }, "uf": { "type": "string", "pattern": "^[A-Za-z]{2}$" }, "principal": { "type": "boolean" } } },
+      "AtualizarEndereco": { "type": "object", "minProperties": 1, "additionalProperties": false, "properties": { "apelido": { "type": "string", "minLength": 1, "maxLength": 60 }, "cep": { "type": "string", "pattern": "^(?:\\d{8}|\\d{5}-\\d{3})$" }, "logradouro": { "type": "string", "minLength": 2, "maxLength": 200 }, "numero": { "type": "string", "minLength": 1, "maxLength": 30 }, "complemento": { "type": "string", "maxLength": 120 }, "bairro": { "type": "string", "minLength": 2, "maxLength": 120 }, "cidade": { "type": "string", "minLength": 2, "maxLength": 120 }, "uf": { "type": "string", "pattern": "^[A-Za-z]{2}$" }, "principal": { "type": "boolean" } }, "description": "Envie ao menos um campo; todos os campos são opcionais neste PATCH." },
+      "ItemPedido": { "type": "object", "additionalProperties": false, "required": ["quantidade"], "properties": { "varianteId": { "type": "integer", "minimum": 1 }, "saboresVarianteIds": { "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 }, "description": "Exatamente três variantes de pizza distintas do mesmo tamanho." }, "bordaId": { "type": "integer", "minimum": 1 }, "quantidade": { "type": "integer", "minimum": 1, "maximum": 50 }, "observacao": { "type": "string", "maxLength": 300 } }, "oneOf": [{ "required": ["varianteId"] }, { "required": ["saboresVarianteIds"] }] },
+      "NovoPedido": { "type": "object", "additionalProperties": false, "required": ["tipoEntrega", "pagamento", "itens"], "properties": { "enderecoId": { "type": "integer", "minimum": 1 }, "cep": { "type": "string", "pattern": "^\\d{5}-?\\d{3}$" }, "endereco": { "type": "string", "minLength": 2, "maxLength": 200 }, "numero": { "type": "string", "maxLength": 30 }, "complemento": { "type": "string", "maxLength": 120 }, "bairro": { "type": "string", "maxLength": 120 }, "cidade": { "type": "string", "maxLength": 120 }, "uf": { "type": "string", "pattern": "^[A-Za-z]{2}$" }, "tipoEntrega": { "type": "string", "enum": ["DELIVERY", "RETIRADA"] }, "pagamento": { "type": "string", "enum": ["PIX", "CREDITO", "DEBITO", "DINHEIRO"] }, "observacao": { "type": "string", "maxLength": 500 }, "itens": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/components/schemas/ItemPedido" } } } },
+      "AtualizarStatusPedido": { "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "type": "string", "enum": ["CONFIRMADO", "CANCELADO", "EM_PREPARACAO", "PRONTO", "SAIU_PARA_ENTREGA", "ENTREGUE"] } } }
+  }
+}
+}

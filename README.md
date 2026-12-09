@@ -22,7 +22,7 @@ DATABASE_URL="postgresql://USUARIO:SENHA@localhost:5432/fastpizza?schema=public"
 JWT_SECRET="SUBSTITUA_POR_UMA_CHAVE_ALEATORIA_LONGA"
 SEED_PASSWORD="SENHA_LOCAL_FORTE"
 SEED_CLIENTE_TELEFONE="TELEFONE_DE_TESTE_LOCAL"
-CORS_ORIGIN="http://localhost:5173"
+CORS_ORIGIN="http://localhost:5173,http://localhost:5174"
 DELIVERY_FEE_CENTS=
 ```
 
@@ -66,7 +66,7 @@ npm run build
 npm test
 ```
 
-API local: `http://localhost:3001`. A variável `CORS_ORIGIN` aceita uma lista de origens separadas por vírgula; sem ela, requisições de navegador cross-origin são bloqueadas.
+API local: `http://localhost:3001`. A variável `CORS_ORIGIN` aceita uma lista de origens separadas por vírgula; em desenvolvimento, permita a origem que o Vite mostrar (normalmente `http://localhost:5173` ou `http://localhost:5174`). Depois de alterar essa variável, reinicie o backend.
 
 ## Testes no Postman
 
@@ -79,6 +79,8 @@ npm exec --yes --package=postman-cli -- postman collection run postman/FastPizza
 Essa coleção não cria produtos nem pedidos fictícios. Ela verifica a resposta de delivery sem taxa configurada (503) e usa os mesmos dados atuais ao testar atualizações de catálogo.
 
 Para consultar e executar os CRUDs de gerenciamento, importe também `postman/FastPizza-CRUD.postman_collection.json` e selecione o mesmo ambiente local. Essa coleção documenta usuários, produtos, categorias e bordas, com permissões, corpos de exemplo, variáveis encadeadas e respostas esperadas. Ela envia alterações reais ao banco: use uma base de desenvolvimento e siga a ordem das pastas; produto, categoria e borda são removidos fisicamente, enquanto usuário é desativado.
+
+A documentação Swagger/OpenAPI fica disponível em `/api/docs/`; o contrato JSON está em `/api/docs/openapi.json` e no arquivo `docs/swagger/openapi.json`. A interface carrega seus arquivos estáticos do Swagger UI via CDN, então precisa de internet no navegador. O contrato usa o mesmo host da API e pode ser importado em ferramentas compatíveis com OpenAPI.
 
 O fluxo de endereços e a consulta ViaCEP estão em `postman/FastPizza-Enderecos.postman_collection.json`. A consulta pelo CEP é pública; salvar, consultar, alterar e apagar endereços exige token de CLIENTE. Use o ambiente local para a senha e o token.
 
@@ -126,13 +128,14 @@ Rotas protegidas usam `Authorization: Bearer <token>`. As respostas seguem o env
 - Pizza meio a meio e adicionais pagos ainda não foram implementados.
 - A limitação de login usa memória do processo. Em produção com mais de uma instância, deve ser movida para armazenamento compartilhado.
 - `npm audit` aponta quatro alertas altos em dependências transitivas do Prisma 6.19.3; a correção automática exige migrar para Prisma 7, então não foi aplicada sem uma revisão de compatibilidade.
-- Ainda não há interface React, Swagger, relatórios, painel, testes de integração com PostgreSQL ou deploy.
+- Ainda não há interface React, relatórios administrativos completos ou deploy. A API já tem um endpoint inicial de resumo administrativo, sem painel visual.
 
 ## Progresso do projeto
 
 - [x] CRUD completo de usuários
 - [x] Cadastro e gerenciamento de endereços salvos
 - [x] Itens de pedido com pizza de 1/3 sabores e dados da comanda
+- [x] Documentação Swagger/OpenAPI com rotas e contratos de entrada em `/api/docs/`
 
 ## Segurança
 

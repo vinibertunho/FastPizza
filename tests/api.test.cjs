@@ -42,6 +42,20 @@ test("unknown route returns a standard 404 without internal details", async () =
   assert.equal("stack" in body, false);
 });
 
+test("Swagger UI and OpenAPI contract are served locally", async () => {
+  const uiResponse = await fetch(`${baseUrl}/api/docs/`);
+  const ui = await uiResponse.text();
+  assert.equal(uiResponse.status, 200);
+  assert.match(ui, /swagger-ui-bundle\.js/);
+
+  const specResponse = await fetch(`${baseUrl}/api/docs/openapi.json`);
+  const spec = await specResponse.json();
+  assert.equal(specResponse.status, 200);
+  assert.equal(spec.openapi, "3.0.3");
+  assert.ok(spec.paths["/api/usuarios/login"]);
+  assert.ok(spec.paths["/api/pedidos"]);
+});
+
 test("public registration rejects invalid data before database access", async () => {
   const response = await fetch(`${baseUrl}/api/usuarios/cadastro`, {
     method: "POST",

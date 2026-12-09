@@ -1,0 +1,127 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { request } from "../services/api";
+import type { Border, CartItem, Category, Order, Product, Rodizio, User } from "../types";
+
+function readCart(): CartItem[] {
+  try { return JSON.parse(localStorage.getItem("fastpizza-cart") || "[]") as CartItem[]; }
+  catch { return []; }
+}
+
+function readUser(): User | null {
+  try { return JSON.parse(localStorage.getItem("fastpizza-user") || "null") as User | null; }
+  catch { return null; }
+}
+
+type StoreContextValue = {
+  products: Product[]; categories: Category[]; borders: Border[]; cart: CartItem[];
+  user: User | null; orders: Order[]; rodizio: Rodizio | null; loading: boolean;
+  error: string; notice: string; setError: (value: string) => void; setNotice: (value: string) => void;
+  login: (email: string, senha: string) => Promise<void>;
+  register: (data: { nome: string; email: string; telefone: string; senha: string }) => Promise<void>;
+  logout: () => void; loadOrders: () => Promise<void>; loadRodizio: () => Promise<void>;
+  addProduct: (product: Product, variantId: number, borderId: number | null, note: string) => void;
+  addThreeFlavorPizza: (ids: number[], borderId: number | null, note: string) => void;
+  updateQuantity: (key: string, amount: number) => void;
+  subtotal: number; cartCount: number;
+};
+
+const StoreContext = createContext<StoreContextValue | null>(null);
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [borders, setBorders] = useState<Border[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(readCart);
+  const [user, setUser] = useState<User | null>(readUser);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [rodizio, setRodizio] = useState<Rodizio | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([request<Product[]>("/produtos"), request<Category[]>("/categorias"), request<Border[]>("/bordas")])
+      .then(([items, groups, edges]) => { if (active) { setProducts(items); setCategories(groups); setBorders(edges); } })
+      .catch((e: Error) => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => { localStorage.setItem("fastpizza-cart", JSON.stringify(cart)); }, [cart]);
+
+  const loadOrders = useCallback(async () => {
+    if (!user) { setOrders([]); return; }
+    try { setOrders(await request<Order[]>("/pedidos/meus")); }
+    catch (e) { setError((e as Error).message); }
+  }, [user]);
+
+  const loadRodizio = useCallback(async () => {
+    try { setRodizio(await request<Rodizio>("/rodizio")); }
+    catch (e) { setRodizio(null); setError((e as Error).message); }
+  }, []);
+
+  async function login(email: string, senha: string) {
+    const session = await request<{ token: string; usuario: User }>("/usuarios/login", {
+      method: "POST", body: JSON.stringify({ email, senha }),
+    });
+    if (session.usuario.perfil !== "CLIENTE") throw new Error("Este acesso é para clientes da pizzaria.");
+    localStorage.setItem("fastpizza-token", session.token);
+    localStorage.setItem("fastpizza-user", JSON.stringify(session.usuario));
+    setUser(session.usuario);
+    setNotice(`Olá, ${session.usuario.nome.split(" ")[0]}!`);
+  }
+
+  async function register(data: { nome: string; email: string; telefone: string; senha: string }) {
+    await request("/usuarios/cadastro", { method: "POST", body: JSON.stringify(data) });
+    await login(data.email, data.senha);
+  }
+
+  function logout() {
+    localStorage.removeItem("fastpizza-token"); localStorage.removeItem("fastpizza-user");
+    setUser(null); setOrders([]); setNotice("Você saiu da sua conta.");
+  }
+
+  function addProduct(product: Product, variantId: number, borderId: number | null, note: string) {
+    const key = `${product.id}:${variantId}:${borderId ?? "none"}:${note.trim()}`;
+    setCart((current) => {
+      const existing = current.find((item) => item.key === key);
+      return existing
+        ? current.map((item) => item.key === key ? { ...item, quantity: item.quantity + 1 } : item)
+        : [...current, { key, product, variantId, borderId: borderId ?? undefined, quantity: 1, note: note.trim() }];
+    });
+    setNotice(`${product.nome} foi adicionado ao carrinho.`);
+  }
+
+  function addThreeFlavorPizza(ids: number[], borderId: number | null, note: string) {
+    if (new Set(ids).size !== 3) throw new Error("Escolha três pizzas diferentes para montar os três sabores.");
+    const available = products.flatMap((product) => product.variantes.map((variant) => ({ ...variant, product })));
+    const selected = ids.map((id) => available.find((variant) => variant.id === id));
+    if (selected.some((variant) => !variant || !variant.product.categoria?.nome.toLocaleUpperCase("pt-BR").startsWith("PIZZA"))) {
+      throw new Error("Os três sabores precisam ser pizzas disponíveis no cardápio.");
+    }
+    const first = selected[0]!;
+    const key = `3:${ids.slice().sort((a, b) => a - b).join(":")}:${borderId ?? "none"}:${note.trim()}`;
+    setCart((current) => [...current, { key, product: first.product, flavorIds: ids, borderId: borderId ?? undefined, quantity: 1, note: note.trim() }]);
+    setNotice("Pizza de três sabores adicionada ao carrinho. O preço final é validado pelo servidor.");
+  }
+
+  function updateQuantity(key: string, amount: number) {
+    setCart((current) => current.flatMap((item) => item.key !== key ? [item] : item.quantity + amount <= 0 ? [] : [{ ...item, quantity: item.quantity + amount }]));
+  }
+
+  const subtotal = useMemo(() => cart.reduce((total, item) => {
+    const prices = item.flavorIds?.map((id) => products.flatMap((product) => product.variantes).find((variant) => variant.id === id)?.preco || 0);
+    const base = prices?.length === 3 ? Math.round(prices.reduce((a, b) => a + b, 0) / 3) : item.product.variantes.find((variant) => variant.id === item.variantId)?.preco || 0;
+    return total + (base + (borders.find((border) => border.id === item.borderId)?.preco || 0)) * item.quantity;
+  }, 0), [cart, products, borders]);
+  const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
+
+  return <StoreContext.Provider value={{ products, categories, borders, cart, user, orders, rodizio, loading, error, notice, setError, setNotice, login, register, logout, loadOrders, loadRodizio, addProduct, addThreeFlavorPizza, updateQuantity, subtotal, cartCount }}>{children}</StoreContext.Provider>;
+}
+
+export function useStore() {
+  const value = useContext(StoreContext);
+  if (!value) throw new Error("useStore precisa ser usado dentro de StoreProvider.");
+  return value;
+}
