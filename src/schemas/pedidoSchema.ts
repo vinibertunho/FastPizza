@@ -2,18 +2,19 @@ import { z } from "zod";
 
 const itemPedidoSchema = z.object({
   varianteId: z.number().int().positive().optional(),
-  saboresVarianteIds: z.array(z.number().int().positive()).length(3).optional(),
+  saboresVarianteIds: z.array(z.number().int().positive()).min(2).max(3).optional(),
   bordaId: z.number().int().positive().optional(),
   quantidade: z.number().int().min(1).max(50),
   observacao: z.string().trim().max(300).optional(),
 }).strict().superRefine((item, ctx) => {
   const temVarianteUnica = item.varianteId !== undefined;
-  const temTresSabores = item.saboresVarianteIds !== undefined;
-  if (temVarianteUnica === temTresSabores) {
-    ctx.addIssue({ code: "custom", path: ["varianteId"], message: "Informe uma variante ou exatamente três sabores." });
+  const temMultiplosSabores = item.saboresVarianteIds !== undefined;
+  if (temVarianteUnica === temMultiplosSabores) {
+    ctx.addIssue({ code: "custom", path: ["varianteId"], message: "Informe uma variante ou dois ou três sabores." });
   }
-  if (temTresSabores && new Set(item.saboresVarianteIds).size !== 3) {
-    ctx.addIssue({ code: "custom", path: ["saboresVarianteIds"], message: "Os três sabores devem ser diferentes." });
+  const saboresVarianteIds = item.saboresVarianteIds;
+  if (saboresVarianteIds && new Set(saboresVarianteIds).size !== saboresVarianteIds.length) {
+    ctx.addIssue({ code: "custom", path: ["saboresVarianteIds"], message: "Os sabores devem ser diferentes." });
   }
 });
 

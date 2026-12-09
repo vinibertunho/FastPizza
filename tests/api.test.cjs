@@ -10,7 +10,10 @@ const { createServer } = require("node:http");
 const Endereco = require("../dist/src/models/Endereco.js").default;
 const ItemPedido = require("../dist/src/models/ItemPedido.js").default;
 const { ViaCepService } = require("../dist/src/services/viacepService.js");
+const prisma = require("../dist/src/database/prisma.js").default;
 const { atualizarEnderecoSchema, criarEnderecoSchema } = require("../dist/src/schemas/enderecoSchema.js");
+const { gerarToken } = require("../dist/src/utils/jwt.js");
+const { Prisma } = require("@prisma/client");
 
 let server;
 let baseUrl;
@@ -54,6 +57,8 @@ test("Swagger UI and OpenAPI contract are served locally", async () => {
   assert.equal(spec.openapi, "3.0.3");
   assert.ok(spec.paths["/api/usuarios/login"]);
   assert.ok(spec.paths["/api/pedidos"]);
+  assert.ok(spec.paths["/api/produtos/gerenciamento"]);
+  assert.ok(spec.paths["/api/produtos/{id}/disponibilidade"]);
 });
 
 test("public registration rejects invalid data before database access", async () => {
@@ -67,11 +72,206 @@ test("public registration rejects invalid data before database access", async ()
   assert.equal(body.code, "VALIDATION_ERROR");
 });
 
+test("duplicate registration identifies whether the email or phone is already used", async () => {
+  const originalCreate = prisma.usuario.create;
+  prisma.usuario.create = async ({ data }) => {
+    const target = data.email === "email-ja-usado@example.com" ? ["email"] : ["telefone"];
+    throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+      code: "P2002",
+      clientVersion: "6.19.3",
+      meta: { target },
+    });
+  };
+
+  try {
+    const requestRegistration = (email) => fetch(`${baseUrl}/api/usuarios/cadastro`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ nome: "Cliente Novo", email, senha: "senha-teste-123", telefone: "19999990000" }),
+    });
+    const duplicateEmail = await requestRegistration("email-ja-usado@example.com");
+    const duplicateEmailBody = await duplicateEmail.json();
+    assert.equal(duplicateEmail.status, 409);
+    assert.equal(duplicateEmailBody.code, "EMAIL_ALREADY_REGISTERED");
+
+    const duplicatePhone = await requestRegistration("email-novo@example.com");
+    const duplicatePhoneBody = await duplicatePhone.json();
+    assert.equal(duplicatePhone.status, 409);
+    assert.equal(duplicatePhoneBody.code, "PHONE_ALREADY_REGISTERED");
+  } finally {
+    prisma.usuario.create = originalCreate;
+  }
+});
+
 test("profile endpoint requires authentication", async () => {
   const response = await fetch(`${baseUrl}/api/usuarios/me`);
   const body = await response.json();
   assert.equal(response.status, 401);
   assert.equal(body.code, "AUTHENTICATION_REQUIRED");
+});
+
+test("customer registration, login, profile and admin-route protection work end to end", async () => {
+  const originalCreate = prisma.usuario.create;
+  const originalFindUnique = prisma.usuario.findUnique;
+  const senhaHash = await bcrypt.hash("senha-teste-123", 4);
+  const publicUser = {
+    id: 987654,
+    nome: "Cliente de Teste",
+    email: "cliente-teste@example.com",
+    perfil: "CLIENTE",
+    ativo: true,
+    criadoEm: new Date("2026-01-01T00:00:00.000Z"),
+    cliente: { id: 987654, nome: "Cliente de Teste", telefone: "19999990000" },
+  };
+  let storedUser;
+  prisma.usuario.create = async ({ data }) => {
+    assert.equal(data.perfil, "CLIENTE");
+    assert.equal(data.cliente.create.telefone, "19999990000");
+    storedUser = { ...publicUser, senha: senhaHash };
+    return publicUser;
+  };
+  prisma.usuario.findUnique = async (args) => {
+    if (args.where.email) return storedUser ?? null;
+    if (args.where.id) {
+      if (args.select?.cliente) return storedUser ? publicUser : null;
+      if (args.select?.ativo && args.select?.perfil) return storedUser ? { ativo: true, perfil: "CLIENTE" } : null;
+      return storedUser ? publicUser : null;
+    }
+    return null;
+  };
+
+  try {
+    const registration = await fetch(`${baseUrl}/api/usuarios/cadastro`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ nome: publicUser.nome, email: publicUser.email, senha: "senha-teste-123", telefone: "19999990000" }),
+    });
+    const registrationBody = await registration.json();
+    assert.equal(registration.status, 201);
+    assert.equal(registrationBody.data.perfil, "CLIENTE");
+    assert.equal("senha" in registrationBody.data, false);
+
+    const login = await fetch(`${baseUrl}/api/usuarios/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: publicUser.email.toUpperCase(), senha: "senha-teste-123" }),
+    });
+    const loginBody = await login.json();
+    assert.equal(login.status, 200);
+    assert.ok(loginBody.data.token);
+    assert.deepEqual(loginBody.data.usuario, { id: publicUser.id, nome: publicUser.nome, email: publicUser.email, perfil: "CLIENTE" });
+
+    const profile = await fetch(`${baseUrl}/api/usuarios/me`, { headers: { authorization: `Bearer ${loginBody.data.token}` } });
+    const profileBody = await profile.json();
+    assert.equal(profile.status, 200);
+    assert.equal(profileBody.data.id, publicUser.id);
+    assert.equal("senha" in profileBody.data, false);
+
+    const adminList = await fetch(`${baseUrl}/api/usuarios`, { headers: { authorization: `Bearer ${loginBody.data.token}` } });
+    assert.equal(adminList.status, 403);
+
+    const badLogin = await fetch(`${baseUrl}/api/usuarios/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: publicUser.email, senha: "senha-incorreta" }),
+    });
+    assert.equal(badLogin.status, 401);
+    assert.equal((await badLogin.json()).code, "INVALID_CREDENTIALS");
+  } finally {
+    prisma.usuario.create = originalCreate;
+    prisma.usuario.findUnique = originalFindUnique;
+  }
+});
+
+test("only administrators can pause a pizza flavor, and paused flavors are rejected in new orders", async () => {
+  const responseWithoutToken = await fetch(`${baseUrl}/api/produtos/gerenciamento`);
+  assert.equal(responseWithoutToken.status, 401);
+
+  const originalUserFindUnique = prisma.usuario.findUnique;
+  const originalProductFindMany = prisma.produto.findMany;
+  const originalProductFindUnique = prisma.produto.findUnique;
+  const originalProductUpdate = prisma.produto.update;
+  const originalCustomerFindUnique = prisma.cliente.findUnique;
+  const originalTransaction = prisma.$transaction;
+  const adminId = 987650;
+  const customerId = 987651;
+  const adminToken = gerarToken({ id: adminId, perfil: "SUPER_ADMIN" });
+  const customerToken = gerarToken({ id: customerId, perfil: "CLIENTE" });
+  const pizza = {
+    id: 987652, codigo: "TEST", nome: "Pizza Teste", descricao: null, ingredientes: [], imagem: null,
+    disponivel: true, categoriaId: 1, categoria: { id: 1, nome: "PIZZAS_SALGADAS" },
+    variantes: [{ id: 987653, nome: "GRANDE", preco: 5000, produtoId: 987652 }],
+    criadoEm: new Date("2026-01-01T00:00:00.000Z"), atualizadoEm: new Date("2026-01-01T00:00:00.000Z"),
+  };
+  prisma.usuario.findUnique = async ({ where }) => where.id === adminId
+    ? { perfil: "SUPER_ADMIN", ativo: true }
+    : where.id === customerId ? { perfil: "CLIENTE", ativo: true } : null;
+  prisma.produto.findMany = async ({ where }) => where?.disponivel === true
+    ? (pizza.disponivel ? [{ ...pizza }] : [])
+    : [{ ...pizza }];
+  prisma.produto.findUnique = async () => ({ ...pizza });
+  prisma.produto.update = async ({ data }) => {
+    pizza.disponivel = data.disponivel;
+    return { ...pizza };
+  };
+
+  try {
+    const headers = { authorization: `Bearer ${adminToken}`, "content-type": "application/json" };
+    const listing = await fetch(`${baseUrl}/api/produtos/gerenciamento`, { headers });
+    const listingBody = await listing.json();
+    assert.equal(listing.status, 200);
+    assert.equal(listingBody.data[0].disponivel, true);
+
+    const paused = await fetch(`${baseUrl}/api/produtos/${pizza.id}/disponibilidade`, {
+      method: "PATCH", headers, body: JSON.stringify({ disponivel: false }),
+    });
+    const pausedBody = await paused.json();
+    assert.equal(paused.status, 200);
+    assert.equal(pausedBody.data.disponivel, false);
+
+    const publicCatalog = await fetch(`${baseUrl}/api/produtos`);
+    assert.equal(publicCatalog.status, 200);
+    assert.equal((await publicCatalog.json()).data.length, 0);
+
+    prisma.cliente.findUnique = async () => ({ id: 987654 });
+    prisma.$transaction = async (callback) => callback({
+      endereco: { findFirst: async () => null },
+      variante: { findMany: async ({ where }) => {
+        assert.equal(where.produto.disponivel, true);
+        return [];
+      } },
+      borda: { findMany: async () => [] },
+      pedido: { create: async () => { throw new Error("Um sabor pausado não pode gerar pedido."); } },
+    });
+    const orderAttempt = await fetch(`${baseUrl}/api/pedidos`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${customerToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ tipoEntrega: "RETIRADA", pagamento: "PIX", itens: [{ varianteId: pizza.variantes[0].id, quantidade: 1 }] }),
+    });
+    assert.equal(orderAttempt.status, 400);
+    assert.equal((await orderAttempt.json()).code, "INVALID_VARIANT");
+
+    const customerAttempt = await fetch(`${baseUrl}/api/produtos/${pizza.id}/disponibilidade`, {
+      method: "PATCH",
+      headers: { authorization: `Bearer ${customerToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ disponivel: true }),
+    });
+    assert.equal(customerAttempt.status, 403);
+
+    pizza.categoria = { id: 2, nome: "REFRIGERANTES" };
+    const nonPizzaAttempt = await fetch(`${baseUrl}/api/produtos/${pizza.id}/disponibilidade`, {
+      method: "PATCH", headers, body: JSON.stringify({ disponivel: false }),
+    });
+    assert.equal(nonPizzaAttempt.status, 400);
+    assert.equal((await nonPizzaAttempt.json()).code, "NOT_A_PIZZA_FLAVOR");
+  } finally {
+    prisma.usuario.findUnique = originalUserFindUnique;
+    prisma.produto.findMany = originalProductFindMany;
+    prisma.produto.findUnique = originalProductFindUnique;
+    prisma.produto.update = originalProductUpdate;
+    prisma.cliente.findUnique = originalCustomerFindUnique;
+    prisma.$transaction = originalTransaction;
+  }
 });
 
 test("ViaCEP lookup is limited to authenticated customer accounts", async () => {
@@ -91,11 +291,13 @@ test("order input cannot supply a client-calculated total", () => {
   assert.equal(result.success, false);
 });
 
-test("order accepts exactly three distinct pizza flavors and rejects mixed formats", () => {
+test("order accepts two or three distinct pizza flavors and rejects invalid counts or mixed formats", () => {
   const { pedidoSchema } = require("../dist/src/schemas/pedidoSchema.js");
   const pedido = (item) => ({ tipoEntrega: "RETIRADA", pagamento: "PIX", itens: [item] });
   assert.equal(pedidoSchema.safeParse(pedido({ saboresVarianteIds: [10, 20, 30], quantidade: 1 })).success, true);
-  assert.equal(pedidoSchema.safeParse(pedido({ saboresVarianteIds: [10, 20], quantidade: 1 })).success, false);
+  assert.equal(pedidoSchema.safeParse(pedido({ saboresVarianteIds: [10, 20], quantidade: 1 })).success, true);
+  assert.equal(pedidoSchema.safeParse(pedido({ saboresVarianteIds: [10], quantidade: 1 })).success, false);
+  assert.equal(pedidoSchema.safeParse(pedido({ saboresVarianteIds: [10, 20, 30, 40], quantidade: 1 })).success, false);
   assert.equal(pedidoSchema.safeParse(pedido({ saboresVarianteIds: [10, 10, 30], quantidade: 1 })).success, false);
   assert.equal(pedidoSchema.safeParse(pedido({ varianteId: 10, saboresVarianteIds: [10, 20, 30], quantidade: 1 })).success, false);
 });
@@ -106,12 +308,18 @@ test("three-flavor pizza charges the rounded mean and adds the border once", () 
   assert.equal(precoUnitario, 5333);
   assert.equal(linha.subtotal, 12266);
   assert.equal(ItemPedido.calcularPrecoTresSabores([1, 1, 3]), 2);
+  assert.equal(ItemPedido.calcularPrecoMedioSabores([4300, 5500]), 4900);
+  assert.equal(ItemPedido.calcularPrecoMedioSabores([1, 2]), 2);
 });
 
 test("three-flavor pizza requires three pizza variants of the same size", () => {
   const variantes = [10, 20, 30].map((id) => ({ id, nome: "GRANDE", produto: { categoria: { nome: "PIZZAS_SALGADAS" } } }));
   assert.doesNotThrow(() => ItemPedido.validarTresSabores(variantes));
-  assert.throws(() => ItemPedido.validarTresSabores([{ ...variantes[0], nome: "BROTO" }, variantes[1], variantes[2]]), (error) => error.code === "PIZZA_FLAVOR_SIZE_MISMATCH");
+  assert.doesNotThrow(() => ItemPedido.validarSabores(variantes.slice(0, 2)));
+  const brotos = variantes.map((variant) => ({ ...variant, nome: "BROTO" }));
+  assert.doesNotThrow(() => ItemPedido.validarSabores(brotos.slice(0, 2)));
+  assert.throws(() => ItemPedido.validarSabores(brotos), (error) => error.code === "BROTO_THREE_FLAVORS_NOT_ALLOWED");
+  assert.throws(() => ItemPedido.validarTresSabores([{ ...variantes[0], nome: "MEDIA" }, variantes[1], variantes[2]]), (error) => error.code === "PIZZA_FLAVOR_SIZE_MISMATCH");
   assert.throws(() => ItemPedido.validarTresSabores([{ ...variantes[0], produto: { categoria: { nome: "REFRIGERANTES" } } }, variantes[1], variantes[2]]), (error) => error.code === "INVALID_PIZZA_FLAVOR");
 });
 

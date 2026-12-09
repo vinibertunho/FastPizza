@@ -68,6 +68,8 @@ npm test
 
 API local: `http://localhost:3001`. A variável `CORS_ORIGIN` aceita uma lista de origens separadas por vírgula; em desenvolvimento, permita a origem que o Vite mostrar (normalmente `http://localhost:5173` ou `http://localhost:5174`). Depois de alterar essa variável, reinicie o backend.
 
+O frontend fica em `frontend/` e pode ser iniciado com `npm run dev` dentro dessa pasta. A área administrativa abre em `/admin`; aceita contas `SUPER_ADMIN` e `GERENTE`, consulta os indicadores protegidos de `/api/admin/dashboard` e permite pausar/reativar produtos de pizza em `/admin/sabores`.
+
 ## Testes no Postman
 
 A coleção local está em `postman/FastPizza.postman_collection.json`. O ambiente `postman/FastPizza.local.postman_environment.json` é criado localmente para os testes e está ignorado pelo Git; ele guarda a senha de teste como segredo. Com a API em execução, a coleção pode ser importada no aplicativo Postman ou rodada pela CLI oficial:
@@ -94,6 +96,8 @@ O catálogo tem entidades de domínio em `src/models/Produto.ts` e `src/models/U
 | GET | `/api/produtos` | Público |
 | GET | `/api/produtos/:id` | Público |
 | GET | `/api/produtos/gerenciamento/:id` | SUPER_ADMIN, GERENTE; inclui produtos indisponíveis |
+| GET | `/api/produtos/gerenciamento` | SUPER_ADMIN, GERENTE; inclui produtos indisponíveis |
+| PATCH | `/api/produtos/:id/disponibilidade` | SUPER_ADMIN, GERENTE; pausa/reativa produtos de pizza |
 | GET | `/api/produtos/categoria/:categoriaId` | Público |
 | POST, PUT, DELETE | `/api/produtos` e `/api/produtos/:id` | SUPER_ADMIN, GERENTE |
 | GET, POST, PUT, DELETE | `/api/categorias` | Leitura pública; escrita SUPER_ADMIN, GERENTE |

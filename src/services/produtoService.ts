@@ -28,6 +28,13 @@ class ProdutoService {
       .sort((a, b) => a.compararCodigo(b))
       .map((produto) => produto.paraResposta());
   }
+  async listarGerenciamento() {
+    const produtos = await prisma.produto.findMany({ include: detalhe });
+    return produtos
+      .map((produto) => Produto.carregar(produto))
+      .sort((a, b) => a.compararCodigo(b))
+      .map((produto) => produto.paraResposta());
+  }
   async buscarPorId(id: number, incluirIndisponivel = false) {
     const produto = await prisma.produto.findUnique({ where: { id }, include: detalhe });
     if (!produto || (!incluirIndisponivel && !produto.disponivel)) throw new AppError(404, "PRODUCT_NOT_FOUND", "O produto solicitado não foi encontrado.");
@@ -57,6 +64,15 @@ class ProdutoService {
       const produto = await tx.produto.findUniqueOrThrow({ where: { id }, include: detalhe });
       return Produto.carregar(produto).paraResposta();
     });
+  }
+  async alterarDisponibilidade(id: number, disponivel: boolean) {
+    const atual = await prisma.produto.findUnique({ where: { id }, include: detalhe });
+    if (!atual) throw new AppError(404, "PRODUCT_NOT_FOUND", "O produto solicitado não foi encontrado.");
+    if (!atual.categoria.nome.toLocaleUpperCase("pt-BR").includes("PIZZA")) {
+      throw new AppError(400, "NOT_A_PIZZA_FLAVOR", "A disponibilidade por sabor só pode ser alterada para produtos de pizza.");
+    }
+    const produto = await prisma.produto.update({ where: { id }, data: { disponivel }, include: detalhe });
+    return Produto.carregar(produto).paraResposta();
   }
   async remover(id: number) {
     await this.buscarPorId(id, true);

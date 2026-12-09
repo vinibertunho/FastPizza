@@ -30,6 +30,24 @@ const errorMiddleware: ErrorRequestHandler = (error, _req, res, _next) => {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2002"
   ) {
+    const target = error.meta?.target;
+    const camposUnicos = (Array.isArray(target) ? target.join(" ") : String(target ?? "")).toLocaleLowerCase("pt-BR");
+    if (camposUnicos.includes("email")) {
+      return res.status(409).json({
+        success: false,
+        statusCode: 409,
+        code: "EMAIL_ALREADY_REGISTERED",
+        message: "Este e-mail já está cadastrado. Entre na sua conta ou use outro e-mail.",
+      });
+    }
+    if (camposUnicos.includes("telefone")) {
+      return res.status(409).json({
+        success: false,
+        statusCode: 409,
+        code: "PHONE_ALREADY_REGISTERED",
+        message: "Este telefone já está vinculado a uma conta. Confira o número ou entre em contato com a pizzaria.",
+      });
+    }
     return res.status(409).json({
       success: false,
       statusCode: 409,

@@ -19,6 +19,9 @@ export const produtoSchema = z
 export const categoriaSchema = z
   .object({ nome: z.string().trim().min(1).max(100) })
   .strict();
+export const disponibilidadeProdutoSchema = z
+  .object({ disponivel: z.boolean() })
+  .strict();
 export const bordaSchema = z
   .object({
     codigo: z.string().trim().max(30).nullable().optional(),

@@ -13,20 +13,33 @@ export default class ItemPedido {
     readonly precoBorda: number,
   ) {}
 
-  static validarTresSabores(variantes: readonly VarianteSabor[]): void {
-    if (variantes.length !== 3 || variantes.some((variante) => !variante.produto.categoria.nome.toUpperCase().startsWith("PIZZA"))) {
-      throw new AppError(400, "INVALID_PIZZA_FLAVOR", "Os três sabores precisam ser produtos da categoria de pizzas.");
+  static validarSabores(variantes: readonly VarianteSabor[]): void {
+    if (variantes.length < 2 || variantes.length > 3 || variantes.some((variante) => !variante.produto.categoria.nome.toUpperCase().startsWith("PIZZA"))) {
+      throw new AppError(400, "INVALID_PIZZA_FLAVOR", "Escolha dois ou três sabores de produtos da categoria de pizzas.");
+    }
+    if (variantes.length === 3 && variantes.some((variante) => variante.nome.trim().toLocaleUpperCase("pt-BR") === "BROTO")) {
+      throw new AppError(400, "BROTO_THREE_FLAVORS_NOT_ALLOWED", "Pizza broto pode ter no máximo dois sabores.");
     }
     if (new Set(variantes.map((variante) => variante.nome)).size !== 1) {
-      throw new AppError(400, "PIZZA_FLAVOR_SIZE_MISMATCH", "Os três sabores precisam ter o mesmo tamanho.");
+      throw new AppError(400, "PIZZA_FLAVOR_SIZE_MISMATCH", "Os sabores precisam ter o mesmo tamanho.");
     }
   }
 
-  static calcularPrecoTresSabores(precos: readonly number[]): number {
-    if (precos.length !== 3 || precos.some((preco) => !Number.isSafeInteger(preco) || preco < 0)) {
-      throw new RangeError("O cálculo exige exatamente três preços válidos em centavos.");
+  static validarTresSabores(variantes: readonly VarianteSabor[]): void {
+    if (variantes.length !== 3) throw new AppError(400, "INVALID_PIZZA_FLAVOR", "Escolha exatamente três sabores de pizza.");
+    this.validarSabores(variantes);
+  }
+
+  static calcularPrecoMedioSabores(precos: readonly number[]): number {
+    if (precos.length < 2 || precos.length > 3 || precos.some((preco) => !Number.isSafeInteger(preco) || preco < 0)) {
+      throw new RangeError("O cálculo exige dois ou três preços válidos em centavos.");
     }
-    return Math.round(precos.reduce((total, preco) => total + preco, 0) / 3);
+    return Math.round(precos.reduce((total, preco) => total + preco, 0) / precos.length);
+  }
+
+  static calcularPrecoTresSabores(precos: readonly number[]): number {
+    if (precos.length !== 3) throw new RangeError("O cálculo exige exatamente três preços válidos em centavos.");
+    return this.calcularPrecoMedioSabores(precos);
   }
 
   get subtotal(): number {

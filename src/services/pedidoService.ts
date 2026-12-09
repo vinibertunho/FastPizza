@@ -69,13 +69,13 @@ class PedidoService {
           throw new AppError(400, "INVALID_VARIANT", "Uma das opções de produto não existe ou está indisponível.");
         }
         const variantesValidas = variantesSelecionadas as NonNullable<(typeof variantesSelecionadas)[number]>[];
-        const tresSabores = item.saboresVarianteIds !== undefined;
-        if (tresSabores) ItemPedido.validarTresSabores(variantesValidas);
+        const temMultiplosSabores = item.saboresVarianteIds !== undefined;
+        if (temMultiplosSabores) ItemPedido.validarSabores(variantesValidas);
         const varianteBase = variantesValidas[0]!;
         const border = item.bordaId ? borderById.get(item.bordaId) : undefined;
         if (item.bordaId && !border) throw new AppError(400, "INVALID_BORDER", "Uma das bordas não existe ou está indisponível.");
-        const precoUnitario = tresSabores
-          ? ItemPedido.calcularPrecoTresSabores(variantesValidas.map((variante) => variante.preco))
+        const precoUnitario = temMultiplosSabores
+          ? ItemPedido.calcularPrecoMedioSabores(variantesValidas.map((variante) => variante.preco))
           : varianteBase.preco;
         const precoBorda = border?.preco ?? 0;
         const linhaComanda = new ItemPedido(item.quantidade, precoUnitario, precoBorda);
@@ -89,7 +89,7 @@ class PedidoService {
           precoBorda,
           subtotal: itemSubtotal,
           observacao: item.observacao ?? null,
-          ...(tresSabores ? { sabores: { create: variantesValidas.map((variante, ordem) => ({ varianteId: variante.id, ordem: ordem + 1 })) } } : {}),
+          ...(temMultiplosSabores ? { sabores: { create: variantesValidas.map((variante, ordem) => ({ varianteId: variante.id, ordem: ordem + 1 })) } } : {}),
         };
       });
       if (!Number.isSafeInteger(subtotal + fee)) throw new AppError(400, "ORDER_TOTAL_INVALID", "O total do pedido excede o limite permitido.");

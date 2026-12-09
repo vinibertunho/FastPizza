@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import produtoService from "../services/produtoService";
-import { produtoSchema } from "../schemas/catalogoSchema";
+import { disponibilidadeProdutoSchema, produtoSchema } from "../schemas/catalogoSchema";
 import { sucesso } from "../utils/apiResponse";
 import AppError from "../errors/AppError";
 
@@ -22,6 +22,13 @@ class ProdutoController {
       200,
       "Produtos consultados com sucesso.",
       await produtoService.listar(),
+    );
+  listarGerenciamento: RequestHandler = async (_req, res) =>
+    sucesso(
+      res,
+      200,
+      "Produtos consultados com sucesso.",
+      await produtoService.listarGerenciamento(),
     );
   buscarPorId: RequestHandler = async (req, res) =>
     sucesso(
@@ -66,6 +73,18 @@ class ProdutoController {
         produtoSchema.parse(req.body),
       ),
     );
+  alterarDisponibilidade: RequestHandler = async (req, res) => {
+    const { disponivel } = disponibilidadeProdutoSchema.parse(req.body);
+    return sucesso(
+      res,
+      200,
+      disponivel ? "Sabor reativado no cardápio." : "Sabor pausado no cardápio.",
+      await produtoService.alterarDisponibilidade(
+        idValido(req.params.id, "produto"),
+        disponivel,
+      ),
+    );
+  };
   remover: RequestHandler = async (req, res) => {
     await produtoService.remover(idValido(req.params.id, "produto"));
     return sucesso(res, 200, "Produto removido com sucesso.", null);

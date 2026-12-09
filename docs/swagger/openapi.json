@@ -104,6 +104,25 @@
         }
       }
     },
+    "/api/produtos/gerenciamento": {
+      "get": {
+        "tags": ["Produtos"], "summary": "Lista produtos para gerenciamento", "description": "SUPER_ADMIN ou GERENTE; inclui produtos indisponíveis.", "security": [{ "bearerAuth": [] }], "responses": {
+          "200": { "description": "Produtos do cardápio, disponíveis e pausados" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/api/produtos/{id}/disponibilidade": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "patch": {
+        "tags": ["Produtos"], "summary": "Pausa ou reativa sabor de pizza", "description": "SUPER_ADMIN ou GERENTE. A disponibilidade vale para todos os tamanhos do produto. Produtos pausados deixam de aparecer no cardápio e não podem entrar em novos pedidos.", "security": [{ "bearerAuth": [] }], "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["disponivel"], "properties": { "disponivel": { "type": "boolean" } } } } }
+        },
+        "responses": {
+          "200": { "description": "Disponibilidade alterada" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/api/produtos/{id}": {
       "parameters": [{ "$ref": "#/components/parameters/Id" }],
       "get": { "tags": ["Produtos"], "summary": "Consulta produto disponível", "responses": { "200": { "description": "Produto consultado" }, "404": { "$ref": "#/components/responses/NotFound" } } },
@@ -150,7 +169,7 @@
       "delete": { "tags": ["Endereços"], "summary": "Remove endereço", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Endereço removido" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" } } }
     },
     "/api/pedidos": {
-      "post": { "tags": ["Pedidos"], "summary": "Cria pedido", "description": "CLIENTE autenticado. O servidor calcula os valores em centavos. Para três sabores, envie três variantes distintas do mesmo tamanho; o preço aplicado é a média arredondada ao centavo. A taxa de entrega depende de DELIVERY_FEE_CENTS.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NovoPedido" } } } }, "responses": { "201": { "description": "Pedido registrado" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "503": { "description": "Taxa de entrega não configurada" } } },
+      "post": { "tags": ["Pedidos"], "summary": "Cria pedido", "description": "CLIENTE autenticado. O servidor calcula os valores em centavos. Para pizza com dois ou três sabores, envie duas ou três variantes distintas do mesmo tamanho; o preço aplicado é a média arredondada ao centavo. A taxa de entrega depende de DELIVERY_FEE_CENTS.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NovoPedido" } } } }, "responses": { "201": { "description": "Pedido registrado" }, "400": { "$ref": "#/components/responses/ValidationError" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "503": { "description": "Taxa de entrega não configurada" } } },
       "get": { "tags": ["Pedidos"], "summary": "Lista todos os pedidos", "description": "SUPER_ADMIN, GERENTE, ATENDENTE ou COZINHA.", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Pedidos" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } } }
     },
     "/api/pedidos/meus": {
@@ -193,7 +212,7 @@
       "BordaInput": { "type": "object", "additionalProperties": false, "required": ["nome", "preco"], "properties": { "codigo": { "type": "string", "nullable": true, "maxLength": 30 }, "nome": { "type": "string", "minLength": 1, "maxLength": 100 }, "preco": { "type": "integer", "minimum": 0, "description": "Preço em centavos." }, "disponivel": { "type": "boolean", "default": true } } },
       "EnderecoInput": { "type": "object", "additionalProperties": false, "required": ["cep", "logradouro", "numero", "bairro", "cidade", "uf"], "properties": { "apelido": { "type": "string", "minLength": 1, "maxLength": 60 }, "cep": { "type": "string", "pattern": "^(?:\\d{8}|\\d{5}-\\d{3})$" }, "logradouro": { "type": "string", "minLength": 2, "maxLength": 200 }, "numero": { "type": "string", "minLength": 1, "maxLength": 30 }, "complemento": { "type": "string", "maxLength": 120 }, "bairro": { "type": "string", "minLength": 2, "maxLength": 120 }, "cidade": { "type": "string", "minLength": 2, "maxLength": 120 }, "uf": { "type": "string", "pattern": "^[A-Za-z]{2}$" }, "principal": { "type": "boolean" } } },
       "AtualizarEndereco": { "type": "object", "minProperties": 1, "additionalProperties": false, "properties": { "apelido": { "type": "string", "minLength": 1, "maxLength": 60 }, "cep": { "type": "string", "pattern": "^(?:\\d{8}|\\d{5}-\\d{3})$" }, "logradouro": { "type": "string", "minLength": 2, "maxLength": 200 }, "numero": { "type": "string", "minLength": 1, "maxLength": 30 }, "complemento": { "type": "string", "maxLength": 120 }, "bairro": { "type": "string", "minLength": 2, "maxLength": 120 }, "cidade": { "type": "string", "minLength": 2, "maxLength": 120 }, "uf": { "type": "string", "pattern": "^[A-Za-z]{2}$" }, "principal": { "type": "boolean" } }, "description": "Envie ao menos um campo; todos os campos são opcionais neste PATCH." },
-      "ItemPedido": { "type": "object", "additionalProperties": false, "required": ["quantidade"], "properties": { "varianteId": { "type": "integer", "minimum": 1 }, "saboresVarianteIds": { "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 }, "description": "Exatamente três variantes de pizza distintas do mesmo tamanho." }, "bordaId": { "type": "integer", "minimum": 1 }, "quantidade": { "type": "integer", "minimum": 1, "maximum": 50 }, "observacao": { "type": "string", "maxLength": 300 } }, "oneOf": [{ "required": ["varianteId"] }, { "required": ["saboresVarianteIds"] }] },
+      "ItemPedido": { "type": "object", "additionalProperties": false, "required": ["quantidade"], "properties": { "varianteId": { "type": "integer", "minimum": 1 }, "saboresVarianteIds": { "type": "array", "minItems": 2, "maxItems": 3, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 }, "description": "Duas ou três variantes de pizza distintas do mesmo tamanho. O tamanho broto aceita no máximo duas. O preço é a média arredondada ao centavo." }, "bordaId": { "type": "integer", "minimum": 1 }, "quantidade": { "type": "integer", "minimum": 1, "maximum": 50 }, "observacao": { "type": "string", "maxLength": 300 } }, "oneOf": [{ "required": ["varianteId"] }, { "required": ["saboresVarianteIds"] }] },
       "NovoPedido": { "type": "object", "additionalProperties": false, "required": ["tipoEntrega", "pagamento", "itens"], "properties": { "enderecoId": { "type": "integer", "minimum": 1 }, "cep": { "type": "string", "pattern": "^\\d{5}-?\\d{3}$" }, "endereco": { "type": "string", "minLength": 2, "maxLength": 200 }, "numero": { "type": "string", "maxLength": 30 }, "complemento": { "type": "string", "maxLength": 120 }, "bairro": { "type": "string", "maxLength": 120 }, "cidade": { "type": "string", "maxLength": 120 }, "uf": { "type": "string", "pattern": "^[A-Za-z]{2}$" }, "tipoEntrega": { "type": "string", "enum": ["DELIVERY", "RETIRADA"] }, "pagamento": { "type": "string", "enum": ["PIX", "CREDITO", "DEBITO", "DINHEIRO"] }, "observacao": { "type": "string", "maxLength": 500 }, "itens": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/components/schemas/ItemPedido" } } } },
       "AtualizarStatusPedido": { "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "type": "string", "enum": ["CONFIRMADO", "CANCELADO", "EM_PREPARACAO", "PRONTO", "SAIU_PARA_ENTREGA", "ENTREGUE"] } } }
   }

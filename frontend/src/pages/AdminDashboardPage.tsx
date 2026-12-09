@@ -1,0 +1,58 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { adminRequest, logoutAdmin, readAdminSession, type AdminDashboard } from "../services/admin";
+import { money } from "../types";
+
+const numberFormat = new Intl.NumberFormat("pt-BR");
+
+export default function AdminDashboardPage() {
+  const session = readAdminSession();
+  const [summary, setSummary] = useState<AdminDashboard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadDashboard = useCallback(async () => {
+    if (!session) return;
+    setLoading(true);
+    setError("");
+    try {
+      setSummary(await adminRequest<AdminDashboard>("/admin/dashboard", session.token));
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [session?.token]);
+
+  useEffect(() => { void loadDashboard(); }, [loadDashboard]);
+
+  if (!session) return <Navigate to="/admin" replace />;
+
+  function signOut() {
+    logoutAdmin();
+    window.location.assign("/admin");
+  }
+
+  return <main className="admin-dashboard-page">
+    <header className="admin-topbar">
+      <Link className="admin-brand" to="/admin/painel"><span>FP</span><span>Fast Pizza<small>Administração</small></span></Link>
+      <div className="admin-topbar-actions"><Link className="admin-store-link" to="/">Abrir loja</Link><div className="admin-user-chip"><span className="admin-avatar">{session.usuario.nome.slice(0, 1).toUpperCase()}</span><span><strong>{session.usuario.nome}</strong><small>{session.usuario.perfil === "SUPER_ADMIN" ? "Administrador" : "Gerente"}</small></span></div><button className="admin-logout" onClick={signOut}>Sair</button></div>
+    </header>
+
+    <section className="admin-dashboard-content">
+      <div className="admin-heading-row"><div><p className="admin-eyebrow">VISÃO GERAL</p><h1>Painel administrativo</h1><p className="admin-muted">Resumo atualizado diretamente do sistema Fast Pizza.</p></div><div className="admin-dashboard-actions"><Link className="admin-manage-link" to="/admin/sabores">Gerenciar sabores</Link><button className="admin-refresh" onClick={() => void loadDashboard()} disabled={loading}>{loading ? "Atualizando…" : "Atualizar dados"}</button></div></div>
+
+      {error && <div className="admin-alert" role="alert"><div><strong>Não foi possível carregar o painel</strong><span>{error}</span></div><button onClick={() => void loadDashboard()}>Tentar novamente</button></div>}
+
+      <div className="admin-stats-grid" aria-live="polite">
+        <article className="admin-stat-card"><span className="admin-stat-icon green">P</span><div><p>Produtos disponíveis</p><strong>{loading ? "—" : numberFormat.format(summary?.produtosDisponiveis ?? 0)}</strong><small>Itens ativos no cardápio</small></div></article>
+        <article className="admin-stat-card"><span className="admin-stat-icon amber">↗</span><div><p>Pedidos em aberto</p><strong>{loading ? "—" : numberFormat.format(summary?.pedidosEmAberto ?? 0)}</strong><small>Aguardando conclusão</small></div></article>
+        <article className="admin-stat-card"><span className="admin-stat-icon olive">U</span><div><p>Usuários ativos</p><strong>{loading ? "—" : numberFormat.format(summary?.usuariosAtivos ?? 0)}</strong><small>Contas habilitadas</small></div></article>
+        <article className="admin-stat-card"><span className="admin-stat-icon brown">R$</span><div><p>Vendas concluídas</p><strong>{loading ? "—" : money(summary?.vendasConcluidas.totalCentavos ?? 0)}</strong><small>{numberFormat.format(summary?.vendasConcluidas.quantidade ?? 0)} pedidos entregues</small></div></article>
+      </div>
+
+      <section className="admin-welcome-card"><div className="admin-welcome-art" aria-hidden="true">✦</div><div><p className="admin-eyebrow">BEM-VINDO, {session.usuario.nome.split(" ")[0].toLocaleUpperCase("pt-BR")}</p><h2>O resumo da sua operação, em um só lugar.</h2><p>Os indicadores acima vêm dos produtos, pedidos e usuários registrados no banco. As operações continuam protegidas pelas permissões da sua conta.</p></div></section>
+      <footer className="admin-dashboard-footer"><span>Fast Pizza · Painel administrativo</span><Link to="/">Voltar para a loja</Link></footer>
+    </section>
+  </main>;
+}

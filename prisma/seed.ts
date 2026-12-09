@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
-// Valores em centavos. Fonte: Cardapio.pdf, paginas 2 a 8.
+// Valores em centavos. Fonte: Cardapiojun26Fast.pdf, paginas 2 a 8.
 type Registro = {
   categoria: string;
   codigo: string | null;

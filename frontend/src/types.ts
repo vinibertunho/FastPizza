@@ -7,12 +7,25 @@ export type Product = {
   descricao: string | null;
   ingredientes: string[];
   imagem: string | null;
+  disponivel: boolean;
   categoriaId: number;
   categoria: Category;
   variantes: Variant[];
 };
 export type Border = { id: number; nome: string; preco: number };
 export type User = { id: number; nome: string; email: string; perfil: string };
+export type Address = {
+  id: number;
+  apelido: string | null;
+  cep: string;
+  logradouro: string;
+  numero: string;
+  complemento: string | null;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  principal: boolean;
+};
 export type CartItem = {
   key: string;
   product: Product;
