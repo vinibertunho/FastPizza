@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
 import Icon from "../components/Icon";
 import { request } from "../services/api";

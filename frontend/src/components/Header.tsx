@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
 import Icon from "./Icon";
 

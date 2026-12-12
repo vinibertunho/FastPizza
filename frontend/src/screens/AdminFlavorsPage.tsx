@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate } from "../lib/navigation";
 import { adminRequest, logoutAdmin, readAdminSession } from "../services/admin";
 import type { Product } from "../types";
 
@@ -36,6 +36,7 @@ export default function AdminFlavorsPage() {
   }, [products, query]);
 
   if (!session) return <Navigate to="/admin" replace />;
+  if (session.usuario.perfil === "ATENDENTE") return <Navigate to="/admin/pedidos" replace />;
 
   async function toggleAvailability(product: Product) {
     const token = session?.token;
@@ -62,10 +63,10 @@ export default function AdminFlavorsPage() {
     window.location.assign("/admin");
   }
 
-  return <main className="admin-dashboard-page">
+  return <main className="admin-dashboard-page" data-gsap="page">
     <header className="admin-topbar">
       <Link className="admin-brand" to="/admin/painel"><span>FP</span><span>Fast Pizza<small>Administração</small></span></Link>
-      <div className="admin-topbar-actions"><Link className="admin-store-link" to="/admin/painel">Visão geral</Link><Link className="admin-store-link" to="/">Abrir loja</Link><div className="admin-user-chip"><span className="admin-avatar">{session.usuario.nome.slice(0, 1).toUpperCase()}</span><span><strong>{session.usuario.nome}</strong><small>{session.usuario.perfil === "SUPER_ADMIN" ? "Administrador" : "Gerente"}</small></span></div><button className="admin-logout" onClick={signOut}>Sair</button></div>
+      <div className="admin-topbar-actions"><Link className="admin-store-link" to="/admin/painel">Visão geral</Link><Link className="admin-store-link" to="/admin/pedidos">Pedidos</Link><Link className="admin-store-link" to="/">Abrir loja</Link><div className="admin-user-chip"><span className="admin-avatar">{session.usuario.nome.slice(0, 1).toUpperCase()}</span><span><strong>{session.usuario.nome}</strong><small>{session.usuario.perfil === "SUPER_ADMIN" ? "Administradora" : "Gerente"}</small></span></div><button className="admin-logout" onClick={signOut}>Sair</button></div>
     </header>
 
     <section className="admin-dashboard-content admin-flavors-content">

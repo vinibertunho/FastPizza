@@ -3,7 +3,7 @@ import type { User } from "../types";
 
 const ADMIN_TOKEN_KEY = "fastpizza-admin-token";
 const ADMIN_USER_KEY = "fastpizza-admin-user";
-const ADMIN_PROFILES = ["SUPER_ADMIN", "GERENTE"];
+const ADMIN_PROFILES = ["SUPER_ADMIN", "GERENTE", "ATENDENTE"];
 
 export type AdminSession = { token: string; usuario: User };
 export type AdminDashboard = {

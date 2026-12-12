@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
 import { money } from "../types";
 

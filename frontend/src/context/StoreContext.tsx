@@ -3,11 +3,13 @@ import { request } from "../services/api";
 import type { Border, CartItem, Category, Order, Product, Rodizio, User } from "../types";
 
 function readCart(): CartItem[] {
+  if (typeof window === "undefined") return [];
   try { return JSON.parse(localStorage.getItem("fastpizza-cart") || "[]") as CartItem[]; }
   catch { return []; }
 }
 
 function readUser(): User | null {
+  if (typeof window === "undefined") return null;
   try { return JSON.parse(localStorage.getItem("fastpizza-user") || "null") as User | null; }
   catch { return null; }
 }

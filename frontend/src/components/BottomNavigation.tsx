@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
 import Icon from "./Icon";
 

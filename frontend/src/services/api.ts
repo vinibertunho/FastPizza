@@ -1,4 +1,4 @@
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3001/api").replace(/\/$/, "");
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api").replace(/\/$/, "");
 
 export async function request<T>(path: string, options: RequestInit = {}, authToken?: string | null): Promise<T> {
   const token = authToken === undefined ? localStorage.getItem("fastpizza-token") : authToken;

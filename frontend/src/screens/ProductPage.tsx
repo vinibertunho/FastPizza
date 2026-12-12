@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
 import { formatCategoryName, isPizza, money } from "../types";
 
@@ -93,7 +93,7 @@ export default function ProductPage() {
       <div className="choice-list">{borders.map((border) => <label className="border-row" key={border.id}><input type="radio" name="border" checked={borderId === border.id} onChange={() => setBorderId(border.id)} /><span>{border.nome}</span><strong>+ {money(border.preco)}</strong></label>)}</div>
     </div>}
 
-    <div className="section-block"><label className="field-label" htmlFor="product-note">Observações</label><textarea id="product-note" value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} placeholder="Ex.: tirar a cebola, bem passada…" /></div>
+    <div className="section-block"><label className="field-label" htmlFor="product-note">Observações e personalizações</label><textarea id="product-note" value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} placeholder="Ex.: sem cebola, sem tomate, adicional de catupiry…" /><small className="customization-hint">As instruções aparecem destacadas na comanda. O valor de adicionais será confirmado pela pizzaria.</small></div>
     <button className="primary-button full-button" type="button" disabled={!variantId || (flavorCount > 1 && flavorIds.length !== flavorCount)} onClick={add}>Adicionar ao carrinho <span>→</span></button>
   </section>;
 }

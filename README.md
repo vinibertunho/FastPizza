@@ -66,9 +66,11 @@ npm run build
 npm test
 ```
 
-API local: `http://localhost:3001`. A variável `CORS_ORIGIN` aceita uma lista de origens separadas por vírgula; em desenvolvimento, permita a origem que o Vite mostrar (normalmente `http://localhost:5173` ou `http://localhost:5174`). Depois de alterar essa variável, reinicie o backend.
+API local: `http://localhost:3001`. A variável `CORS_ORIGIN` aceita uma lista de origens separadas por vírgula; em desenvolvimento, permita a origem do frontend (normalmente `http://localhost:5173`). Depois de alterar essa variável, reinicie o backend.
 
-O frontend fica em `frontend/` e pode ser iniciado com `npm run dev` dentro dessa pasta. A área administrativa abre em `/admin`; aceita contas `SUPER_ADMIN` e `GERENTE`, consulta os indicadores protegidos de `/api/admin/dashboard` e permite pausar/reativar produtos de pizza em `/admin/sabores`.
+O frontend fica em `frontend/` e usa Next.js App Router, Tailwind CSS, GSAP/ScrollTrigger e Lenis. Dentro da pasta `frontend/`, use `npm start` ou `npm run dev` para iniciar em `http://localhost:5173`, `npm run build` para criar a versão de produção e `npm run start:production` para servi-la localmente. Em produção, configure `NEXT_PUBLIC_API_URL` com a URL pública da API. As regras de movimento e scroll estão em `frontend/ANIMATION_RULES.md`.
+
+A área administrativa abre em `/admin`; aceita contas `SUPER_ADMIN`, `GERENTE` e `ATENDENTE`. A rota `/admin/pedidos` permite consultar pedidos e confirmar para abrir a comanda de impressão; `/admin/sabores` permite pausar/reativar produtos de pizza para perfis autorizados.
 
 ## Testes no Postman
 

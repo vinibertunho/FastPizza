@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "../lib/navigation";
 import { loginAdmin, readAdminSession } from "../services/admin";
 
 export default function AdminLoginPage() {
@@ -15,8 +15,8 @@ export default function AdminLoginPage() {
     setError("");
     const data = new FormData(event.currentTarget);
     try {
-      await loginAdmin(String(data.get("email") || ""), String(data.get("senha") || ""));
-      navigate("/admin/painel", { replace: true });
+      const session = await loginAdmin(String(data.get("email") || ""), String(data.get("senha") || ""));
+      navigate(session.usuario.perfil === "ATENDENTE" ? "/admin/pedidos" : "/admin/painel", { replace: true });
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -24,13 +24,13 @@ export default function AdminLoginPage() {
     }
   }
 
-  return <main className="admin-login-page">
+  return <main className="admin-login-page" data-gsap="page">
     <section className="admin-login-card" aria-labelledby="admin-login-title">
       <Link className="admin-back-link" to="/">← Voltar para a loja</Link>
       <div className="admin-emblem" aria-hidden="true">FP</div>
       <p className="admin-eyebrow">FAST PIZZA · EQUIPE</p>
       <h1 id="admin-login-title">Acesso administrativo</h1>
-      <p className="admin-muted">Entre com sua conta de administrador ou gerente para abrir o painel.</p>
+      <p className="admin-muted">Entre com sua conta da equipe para gerenciar pedidos e o cardápio.</p>
       <form className="admin-login-form" onSubmit={submit}>
         <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
         <label>Senha<input name="senha" type="password" autoComplete="current-password" required /></label>

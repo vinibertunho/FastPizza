@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
 
 export default function AccountPage() {
   const { user, login, register, logout, setError, setNotice } = useStore();
   const navigate = useNavigate();
-  const location = useLocation();
-  const returnToCheckout = (location.state as { from?: string } | null)?.from === "/finalizar";
+  const [searchParams] = useSearchParams();
+  const returnToCheckout = searchParams.get("from") === "/finalizar";
   const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {

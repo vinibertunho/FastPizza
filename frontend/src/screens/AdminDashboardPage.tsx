@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate } from "../lib/navigation";
 import { adminRequest, logoutAdmin, readAdminSession, type AdminDashboard } from "../services/admin";
 import { money } from "../types";
 
@@ -27,20 +27,21 @@ export default function AdminDashboardPage() {
   useEffect(() => { void loadDashboard(); }, [loadDashboard]);
 
   if (!session) return <Navigate to="/admin" replace />;
+  if (session.usuario.perfil === "ATENDENTE") return <Navigate to="/admin/pedidos" replace />;
 
   function signOut() {
     logoutAdmin();
     window.location.assign("/admin");
   }
 
-  return <main className="admin-dashboard-page">
+  return <main className="admin-dashboard-page" data-gsap="page">
     <header className="admin-topbar">
       <Link className="admin-brand" to="/admin/painel"><span>FP</span><span>Fast Pizza<small>Administração</small></span></Link>
-      <div className="admin-topbar-actions"><Link className="admin-store-link" to="/">Abrir loja</Link><div className="admin-user-chip"><span className="admin-avatar">{session.usuario.nome.slice(0, 1).toUpperCase()}</span><span><strong>{session.usuario.nome}</strong><small>{session.usuario.perfil === "SUPER_ADMIN" ? "Administrador" : "Gerente"}</small></span></div><button className="admin-logout" onClick={signOut}>Sair</button></div>
+      <div className="admin-topbar-actions"><Link className="admin-store-link" to="/admin/pedidos">Pedidos</Link><Link className="admin-store-link" to="/">Abrir loja</Link><div className="admin-user-chip"><span className="admin-avatar">{session.usuario.nome.slice(0, 1).toUpperCase()}</span><span><strong>{session.usuario.nome}</strong><small>{session.usuario.perfil === "SUPER_ADMIN" ? "Administradora" : "Gerente"}</small></span></div><button className="admin-logout" onClick={signOut}>Sair</button></div>
     </header>
 
     <section className="admin-dashboard-content">
-      <div className="admin-heading-row"><div><p className="admin-eyebrow">VISÃO GERAL</p><h1>Painel administrativo</h1><p className="admin-muted">Resumo atualizado diretamente do sistema Fast Pizza.</p></div><div className="admin-dashboard-actions"><Link className="admin-manage-link" to="/admin/sabores">Gerenciar sabores</Link><button className="admin-refresh" onClick={() => void loadDashboard()} disabled={loading}>{loading ? "Atualizando…" : "Atualizar dados"}</button></div></div>
+      <div className="admin-heading-row"><div><p className="admin-eyebrow">VISÃO GERAL</p><h1>Painel administrativo</h1><p className="admin-muted">Resumo atualizado diretamente do sistema Fast Pizza.</p></div><div className="admin-dashboard-actions"><Link className="admin-manage-link" to="/admin/pedidos">Ver pedidos</Link><Link className="admin-manage-link" to="/admin/sabores">Gerenciar sabores</Link><button className="admin-refresh" onClick={() => void loadDashboard()} disabled={loading}>{loading ? "Atualizando…" : "Atualizar dados"}</button></div></div>
 
       {error && <div className="admin-alert" role="alert"><div><strong>Não foi possível carregar o painel</strong><span>{error}</span></div><button onClick={() => void loadDashboard()}>Tentar novamente</button></div>}
 
