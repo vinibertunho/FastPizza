@@ -41,7 +41,7 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.get("/", (_req, res) =>
   sucesso(res, 200, "API FastPizza funcionando.", {
     status: "online",
-    ...(app.locals.bordaMistaPronta ? { bordaMista: "pronta" } : {}),
+    ...(app.locals.bordaMistaStatus ? { bordaMista: app.locals.bordaMistaStatus } : {}),
   }),
 );
 app.use("/api", routes);
