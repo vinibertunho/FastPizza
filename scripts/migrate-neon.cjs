@@ -25,9 +25,12 @@ async function main() {
       .filter(entry => entry.isDirectory()).map(entry => entry.name);
     const pending = migrations.filter(name => !applied.has(name));
     if (pending.some(name => name !== targetMigration)) throw new Error('Há outras migrações pendentes; revisão necessária.');
-    if (pending.length === 0) { console.log('Neon: migrações atualizadas.'); return; }
-    console.log('Neon: banco e histórico conferidos; aplicando borda mista.');
-    execFileSync(process.execPath, [require.resolve('prisma/build/index.js'), 'migrate', 'deploy'], { stdio: 'inherit', env: process.env });
+    if (pending.length > 0) {
+      console.log('Neon: banco e histórico conferidos; aplicando borda mista.');
+      execFileSync(process.execPath, [require.resolve('prisma/build/index.js'), 'migrate', 'deploy'], { stdio: 'inherit', env: process.env });
+    }
+    await prisma.$queryRaw`SELECT "bordaSecundariaId" FROM "ItemPedido" LIMIT 0`;
+    console.log('Neon: coluna da borda mista verificada.');
   } finally { await prisma.$disconnect(); }
 }
 main().catch(error => { console.error('Falha na migração:', error.message); process.exitCode = 1; });
