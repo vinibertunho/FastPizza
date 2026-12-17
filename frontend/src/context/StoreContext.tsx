@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { request } from "../services/api";
+import { borderPrice } from "../types";
 import type { Border, CartItem, Category, Order, Product, Rodizio, User } from "../types";
 
 function readCart(): CartItem[] {
@@ -22,8 +23,8 @@ type StoreContextValue = {
   register: (data: { nome: string; email: string; telefone: string; senha: string }) => Promise<void>;
   logout: () => void; loadOrders: () => Promise<void>; loadRodizio: () => Promise<void>;
   clearCart: () => void;
-  addProduct: (product: Product, variantId: number, borderId: number | null, note: string) => void;
-  addMultiFlavorPizza: (ids: number[], borderId: number | null, note: string) => void;
+  addProduct: (product: Product, variantId: number, borderId: number | null, note: string, secondaryBorderId?: number | null) => void;
+  addMultiFlavorPizza: (ids: number[], borderId: number | null, note: string, secondaryBorderId?: number | null) => void;
   updateQuantity: (key: string, amount: number) => void;
   subtotal: number; cartCount: number;
 };
@@ -85,18 +86,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setUser(null); setOrders([]); setNotice("Você saiu da sua conta.");
   }
 
-  function addProduct(product: Product, variantId: number, borderId: number | null, note: string) {
-    const key = `${product.id}:${variantId}:${borderId ?? "none"}:${note.trim()}`;
+  function addProduct(product: Product, variantId: number, borderId: number | null, note: string, secondaryBorderId?: number | null) {
+    const key = `${product.id}:${variantId}:${borderId ?? "none"}:${secondaryBorderId ?? "none"}:${note.trim()}`;
     setCart((current) => {
       const existing = current.find((item) => item.key === key);
       return existing
         ? current.map((item) => item.key === key ? { ...item, quantity: item.quantity + 1 } : item)
-        : [...current, { key, product, variantId, borderId: borderId ?? undefined, quantity: 1, note: note.trim() }];
+        : [...current, { key, product, variantId, borderId: borderId ?? undefined, secondaryBorderId: secondaryBorderId ?? undefined, quantity: 1, note: note.trim() }];
     });
     setNotice(`${product.nome} foi adicionado ao carrinho.`);
   }
 
-  function addMultiFlavorPizza(ids: number[], borderId: number | null, note: string) {
+  function addMultiFlavorPizza(ids: number[], borderId: number | null, note: string, secondaryBorderId?: number | null) {
     if (ids.length < 2 || ids.length > 3 || new Set(ids).size !== ids.length) throw new Error("Escolha dois ou três sabores diferentes para montar sua pizza.");
     const available = products.flatMap((product) => product.variantes.map((variant) => ({ ...variant, product })));
     const selected = ids.map((id) => available.find((variant) => variant.id === id));
@@ -106,12 +107,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const first = selected[0]!;
     if (selected.some((variant) => variant!.nome !== first.nome)) throw new Error("Escolha sabores do mesmo tamanho.");
     if (ids.length === 3 && first.nome.trim().toLocaleUpperCase("pt-BR") === "BROTO") throw new Error("Pizza broto pode ter no máximo dois sabores.");
-    const key = `${ids.length}:${ids.slice().sort((a, b) => a - b).join(":")}:${borderId ?? "none"}:${note.trim()}`;
+    const key = `${ids.length}:${ids.slice().sort((a, b) => a - b).join(":")}:${borderId ?? "none"}:${secondaryBorderId ?? "none"}:${note.trim()}`;
     setCart((current) => {
       const existing = current.find((item) => item.key === key);
       return existing
         ? current.map((item) => item.key === key ? { ...item, quantity: item.quantity + 1 } : item)
-        : [...current, { key, product: first.product, variantId: first.id, flavorIds: ids, borderId: borderId ?? undefined, quantity: 1, note: note.trim() }];
+        : [...current, { key, product: first.product, variantId: first.id, flavorIds: ids, borderId: borderId ?? undefined, secondaryBorderId: secondaryBorderId ?? undefined, quantity: 1, note: note.trim() }];
     });
     setNotice(`Pizza com ${ids.length} sabores adicionada ao carrinho. O preço é a média dos sabores.`);
   }
@@ -127,7 +128,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const subtotal = useMemo(() => cart.reduce((total, item) => {
     const prices = item.flavorIds?.map((id) => products.flatMap((product) => product.variantes).find((variant) => variant.id === id)?.preco || 0);
     const base = prices && prices.length >= 2 ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : item.product.variantes.find((variant) => variant.id === item.variantId)?.preco || 0;
-    return total + (base + (borders.find((border) => border.id === item.borderId)?.preco || 0)) * item.quantity;
+    return total + (base + borderPrice(borders, item.borderId, item.secondaryBorderId)) * item.quantity;
   }, 0), [cart, products, borders]);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
 

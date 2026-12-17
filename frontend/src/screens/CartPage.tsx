@@ -1,6 +1,6 @@
 import { useNavigate } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
-import { money } from "../types";
+import { borderPrice, money } from "../types";
 
 export default function CartPage() {
   const navigate = useNavigate();
@@ -18,6 +18,8 @@ export default function CartPage() {
           ? Math.round(selectedVariants.reduce((total, variant) => total + variant.preco, 0) / selectedVariants.length)
           : baseVariant?.preco ?? 0;
         const border = borders.find((entry) => entry.id === item.borderId);
+        const secondary = borders.find((entry) => entry.id === item.secondaryBorderId);
+        const edgePrice = borderPrice(borders, item.borderId, item.secondaryBorderId);
         const flavorNames = item.flavorIds?.map((id) => products.find((product) => product.variantes.some((variant) => variant.id === id))?.nome).filter(Boolean) ?? [];
         const size = selectedVariants[0]?.nome ?? baseVariant?.nome;
 
@@ -25,12 +27,12 @@ export default function CartPage() {
           <div className="cart-item-info">
             <h2>{item.flavorIds?.length ? `Pizza com ${item.flavorIds.length} sabores` : item.product.nome}</h2>
             <p>{item.flavorIds?.length ? [size, flavorNames.join(" · ")].filter(Boolean).join(" · ") : size}</p>
-            {border && <p>Borda: {border.nome} <strong>(+{money(border.preco)} por pizza)</strong></p>}
+            {border && <p>{secondary ? 'Borda mista' : 'Borda'}: {border.nome}{secondary && ` / ${secondary.nome}`} <strong>(+{money(edgePrice)} por pizza)</strong></p>}
             {item.note && <p>Obs.: {item.note}</p>}
             <div className="cart-item-bottom">
               <div className="cart-price-breakdown">
-                {border && <small>{money(base * item.quantity)} pizza + {money(border.preco * item.quantity)} borda</small>}
-                <strong>{money((base + (border?.preco || 0)) * item.quantity)}</strong>
+                {border && <small>{money(base * item.quantity)} pizza + {money(edgePrice * item.quantity)} borda</small>}
+                <strong>{money((base + edgePrice) * item.quantity)}</strong>
                 <small>Total do item{border ? " com borda" : ""}</small>
               </div>
               <div className="quantity-control"><button onClick={() => updateQuantity(item.key, -1)} aria-label="Diminuir quantidade">−</button><span>{item.quantity}</span><button onClick={() => updateQuantity(item.key, 1)} aria-label="Aumentar quantidade">+</button></div>

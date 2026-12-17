@@ -419,3 +419,33 @@ test("ViaCEP client handles a documented response and a missing CEP using local 
     await new Promise((resolve, reject) => mockProvider.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+test("borda mista exige duas bordas distintas e calcula a média no servidor", async () => {
+  const pedido = (item) => ({ tipoEntrega: "RETIRADA", pagamento: "PIX", itens: [item] });
+  assert.equal(pedidoSchema.safeParse(pedido({ varianteId: 1, bordaId: 2, bordaSecundariaId: 3, quantidade: 2 })).success, true);
+  assert.equal(pedidoSchema.safeParse(pedido({ varianteId: 1, bordaSecundariaId: 3, quantidade: 2 })).success, false);
+  assert.equal(pedidoSchema.safeParse(pedido({ varianteId: 1, bordaId: 2, bordaSecundariaId: 2, quantidade: 2 })).success, false);
+  const service = require("../dist/src/services/pedidoService.js").default;
+  const originalCustomer = prisma.cliente.findUnique;
+  const originalTransaction = prisma.$transaction;
+  let saved;
+  const borders = [{ id: 2, preco: 701 }, { id: 3, preco: 1000 }];
+  prisma.cliente.findUnique = async () => ({ id: 1 });
+  prisma.$transaction = async (callback) => callback({
+    variante: { findMany: async () => [{ id: 1, preco: 5000, produto: { nome: "Pizza", categoria: { nome: "PIZZAS_SALGADAS" } } }] },
+    borda: { findMany: async () => borders },
+    pedido: { create: async ({ data }) => { saved = data; return data; } },
+  });
+  try {
+    const data = pedidoSchema.parse(pedido({ varianteId: 1, bordaId: 2, bordaSecundariaId: 3, quantidade: 2 }));
+    await service.criar(1, data);
+    assert.equal(saved.itens.create[0].precoBorda, 851);
+    assert.equal(saved.itens.create[0].bordaSecundariaId, 3);
+    assert.equal(saved.total, 11702);
+    borders.pop();
+    await assert.rejects(() => service.criar(1, data), (error) => error.code === "INVALID_BORDER");
+  } finally {
+    prisma.cliente.findUnique = originalCustomer;
+    prisma.$transaction = originalTransaction;
+  }
+});

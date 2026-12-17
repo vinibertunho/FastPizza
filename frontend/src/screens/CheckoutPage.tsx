@@ -35,7 +35,7 @@ function orderItems(cart: CartItem[]) {
     const selection = item.flavorIds?.length ? { saboresVarianteIds: item.flavorIds }
       : item.variantId ? { varianteId: item.variantId } : null;
     if (!selection) throw new Error("Volte ao cardápio e selecione o tamanho do item.");
-    return { ...selection, ...(item.borderId ? { bordaId: item.borderId } : {}), quantidade: item.quantity,
+    return { ...selection, ...(item.borderId ? { bordaId: item.borderId } : {}), ...(item.secondaryBorderId ? { bordaSecundariaId: item.secondaryBorderId } : {}), quantidade: item.quantity,
       ...(item.note.trim() ? { observacao: item.note.trim() } : {}) };
   });
 }

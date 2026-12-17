@@ -9,6 +9,7 @@ const includePedido = {
     include: {
       variante: { include: { produto: true } },
       borda: true,
+      bordaSecundaria: true,
       sabores: { orderBy: { ordem: "asc" as const }, include: { variante: { include: { produto: true } } } },
     },
   },

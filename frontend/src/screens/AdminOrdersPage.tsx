@@ -12,6 +12,7 @@ type OrderItem = {
   observacao: string | null;
   variante: { nome: string; produto: { nome: string } };
   borda: { nome: string } | null;
+  bordaSecundaria?: { nome: string } | null;
   sabores: Flavor[];
 };
 type AdminOrder = {
@@ -158,7 +159,7 @@ export default function AdminOrdersPage() {
             return <div className="admin-order-line" key={`${order.id}-${index}`}>
               <strong>{item.quantidade} × {title} <small>({item.variante.nome})</small></strong>
               <span>{money(item.subtotal)} {item.borda && <small>(inclui borda)</small>}</span>
-              {item.borda && <small className="admin-order-detail">Borda: {item.borda.nome} · +{money(item.precoBorda)} por pizza · já incluída no valor do item</small>}
+              {item.borda && <small className="admin-order-detail">Borda: {item.borda.nome}{item.bordaSecundaria && ` / ${item.bordaSecundaria.nome}`} · +{money(item.precoBorda)} por pizza · já incluída no valor do item</small>}
               {item.observacao && <strong className="admin-order-customization">PERSONALIZAÇÃO: {customizationText(item.observacao)}{/\b(adicional|extra)\b/i.test(item.observacao) ? " · ADICIONAL: VALOR A CONFIRMAR (NÃO INCLUSO NO TOTAL)" : ""}</strong>}
             </div>;
           })}</div>
@@ -189,7 +190,7 @@ export default function AdminOrdersPage() {
       {printOrder.itens.map((item, index) => <section className="receipt-item" key={`${printOrder.id}-receipt-${index}`}>
         <strong>{item.quantidade} × {item.sabores.length > 1 ? "PIZZA DE " : ""}{item.variante.produto.nome.toLocaleUpperCase("pt-BR")} ({item.variante.nome})</strong>
         {item.sabores.length > 1 && <span>SABORES: {item.sabores.map((flavor) => flavor.variante.produto.nome.toLocaleUpperCase("pt-BR")).join(" / ")}</span>}
-        {item.borda && <span>BORDA: {item.borda.nome.toLocaleUpperCase("pt-BR")} · +{money(item.precoBorda)} POR PIZZA · INCLUÍDA NO TOTAL DO ITEM</span>}
+        {item.borda && <span>BORDA: {item.borda.nome.toLocaleUpperCase("pt-BR")}{item.bordaSecundaria && ` / ${item.bordaSecundaria.nome.toLocaleUpperCase("pt-BR")}`} · +{money(item.precoBorda)} POR PIZZA · INCLUÍDA NO TOTAL DO ITEM</span>}
         <span>VALOR DO ITEM (PIZZA{item.borda ? " + BORDA" : ""}): {money(item.subtotal)}</span>
         {item.observacao && <strong className="receipt-customization">ALTERAÇÕES: {customizationText(item.observacao)}{/\b(adicional|extra)\b/i.test(item.observacao) ? " · ADICIONAL: VALOR A CONFIRMAR (NÃO INCLUSO NO TOTAL)" : ""}</strong>}
       </section>)}

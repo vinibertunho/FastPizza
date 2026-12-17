@@ -13,6 +13,11 @@ export type Product = {
   variantes: Variant[];
 };
 export type Border = { id: number; nome: string; preco: number };
+export const borderPrice = (borders: Border[], first?: number | null, second?: number | null) => {
+  const a = borders.find((border) => border.id === first)?.preco ?? 0;
+  const b = borders.find((border) => border.id === second)?.preco;
+  return b === undefined ? a : Math.round((a + b) / 2);
+};
 export type User = { id: number; nome: string; email: string; perfil: string };
 export type Address = {
   id: number;
@@ -32,6 +37,7 @@ export type CartItem = {
   variantId?: number;
   flavorIds?: number[];
   borderId?: number;
+  secondaryBorderId?: number;
   quantity: number;
   note: string;
 };

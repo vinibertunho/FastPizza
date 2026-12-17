@@ -14,6 +14,7 @@ const includePedido = {
     include: {
       variante: { include: { produto: true } },
       borda: true,
+      bordaSecundaria: true,
       sabores: { orderBy: { ordem: "asc" as const }, include: { variante: { include: { produto: true } } } },
     },
   },
@@ -72,7 +73,7 @@ class PedidoService {
         include: { produto: { include: { categoria: true } } },
       });
       const variantById = new Map(variants.filter(v => permitidoNoCardapioOnline(v.produto)).map(v => [v.id, v]));
-      const borderIds = [...new Set(dados.itens.flatMap((item) => item.bordaId ? [item.bordaId] : []))];
+      const borderIds = [...new Set(dados.itens.flatMap((item) => [item.bordaId, item.bordaSecundariaId].filter((id): id is number => id !== undefined)))];
       const borders = await tx.borda.findMany({ where: { id: { in: borderIds }, disponivel: true } });
       const borderById = new Map(borders.map((border) => [border.id, border]));
 
@@ -90,16 +91,22 @@ class PedidoService {
         const varianteBase = variantesValidas[0]!;
         const border = item.bordaId ? borderById.get(item.bordaId) : undefined;
         if (item.bordaId && !border) throw new AppError(400, "INVALID_BORDER", "Uma das bordas não existe ou está indisponível.");
+        const borderSecondary = item.bordaSecundariaId ? borderById.get(item.bordaSecundariaId) : undefined;
+        if (item.bordaSecundariaId && !borderSecondary) throw new AppError(400, "INVALID_BORDER", "Uma das bordas não existe ou está indisponível.");
+        if (borderSecondary && !varianteBase.produto.categoria.nome.toLocaleUpperCase("pt-BR").startsWith("PIZZA")) {
+          throw new AppError(400, "INVALID_BORDER", "Borda mista está disponível apenas para pizzas.");
+        }
         const precoUnitario = temMultiplosSabores
           ? ItemPedido.calcularPrecoMedioSabores(variantesValidas.map((variante) => variante.preco))
           : varianteBase.preco;
-        const precoBorda = border?.preco ?? 0;
+        const precoBorda = border && borderSecondary ? Math.round((border.preco + borderSecondary.preco) / 2) : border?.preco ?? 0;
         const linhaComanda = new ItemPedido(item.quantidade, precoUnitario, precoBorda);
         const itemSubtotal = linhaComanda.subtotal;
         subtotal += itemSubtotal;
         return {
           varianteId: varianteBase.id,
           bordaId: border?.id ?? null,
+          bordaSecundariaId: borderSecondary?.id ?? null,
           quantidade: item.quantidade,
           precoUnitario,
           precoBorda,

@@ -10,6 +10,7 @@ type CashOrderItem = {
   observacao: string | null;
   variante: { nome: string; produto: { nome: string } };
   borda: { nome: string } | null;
+  bordaSecundaria?: { nome: string } | null;
   sabores: { ordem: number; variante: { produto: { nome: string } } }[];
 };
 type CashOrder = {
@@ -166,7 +167,7 @@ export default function AdminCashClosePage() {
       {loading ? <div className="flavor-empty">Carregando pedidos…</div> : !pending?.pedidos.length ? <div className="flavor-empty">Não há pedidos confirmados ou entregues aguardando fechamento.</div> : <div className="admin-order-list">
         {pending.pedidos.map((order) => <article className="admin-order-card cash-order-card" key={order.id}>
           <div className="admin-order-heading"><div><p className="admin-eyebrow">PEDIDO #{order.id}</p><h3>{order.cliente.nome}</h3><small>{formatDate(order.criadoEm)} · {paymentLabels[order.pagamento] ?? order.pagamento}</small></div><span className={`admin-order-status ${getOrderStatus(order).toLocaleLowerCase()}`}>{statusLabels[getOrderStatus(order)] ?? getOrderStatus(order)}</span></div>
-          <div className="admin-order-lines">{order.itens.map((item, index) => <div className="admin-order-line" key={`${order.id}-${index}`}><strong>{item.quantidade} × {orderItemTitle(item)} <small>({item.variante.nome})</small></strong><span>{money(item.subtotal)} {item.borda && <small>(inclui borda)</small>}</span>{item.borda && <small className="admin-order-detail">Borda: {item.borda.nome} · +{money(item.precoBorda)} por pizza · já incluída no item</small>}{item.observacao && <strong className="admin-order-customization">PERSONALIZAÇÃO: {item.observacao.toLocaleUpperCase("pt-BR")}</strong>}</div>)}</div>
+          <div className="admin-order-lines">{order.itens.map((item, index) => <div className="admin-order-line" key={`${order.id}-${index}`}><strong>{item.quantidade} × {orderItemTitle(item)} <small>({item.variante.nome})</small></strong><span>{money(item.subtotal)} {item.borda && <small>(inclui borda)</small>}</span>{item.borda && <small className="admin-order-detail">Borda: {item.borda.nome}{item.bordaSecundaria && ` / ${item.bordaSecundaria.nome}`} · +{money(item.precoBorda)} por pizza · já incluída no item</small>}{item.observacao && <strong className="admin-order-customization">PERSONALIZAÇÃO: {item.observacao.toLocaleUpperCase("pt-BR")}</strong>}</div>)}</div>
           <div className="admin-order-meta"><span>{order.tipoEntrega === "DELIVERY" ? "Delivery" : "Retirada"} · {statusLabels[getOrderStatus(order)] ?? getOrderStatus(order)}</span><span>Total do pedido: <strong>{money(order.total)}</strong></span></div>
         </article>)}
       </div>}
@@ -191,7 +192,7 @@ export default function AdminCashClosePage() {
         <strong>{order.tipoEntrega === "DELIVERY" ? "ENDEREÇO DE ENTREGA" : "RETIRADA NO BALCÃO"}</strong>
         {order.tipoEntrega === "DELIVERY" && <span>{addressText(order)}</span>}
         <hr />
-        {order.itens.map((item, index) => <span key={`print-${order.id}-${index}`}><strong>{item.quantidade} × {orderItemTitle(item)} ({item.variante.nome})</strong> — {money(item.subtotal)}{item.sabores.length > 1 ? ` · SABORES: ${item.sabores.map((sabor) => sabor.variante.produto.nome.toLocaleUpperCase("pt-BR")).join(" / ")}` : ""}{item.borda ? ` · BORDA: ${item.borda.nome.toLocaleUpperCase("pt-BR")} +${money(item.precoBorda)} POR PIZZA (INCLUÍDA)` : ""}{item.observacao ? ` · ALTERAÇÕES: ${item.observacao.toLocaleUpperCase("pt-BR")}` : ""}</span>)}
+        {order.itens.map((item, index) => <span key={`print-${order.id}-${index}`}><strong>{item.quantidade} × {orderItemTitle(item)} ({item.variante.nome})</strong> — {money(item.subtotal)}{item.sabores.length > 1 ? ` · SABORES: ${item.sabores.map((sabor) => sabor.variante.produto.nome.toLocaleUpperCase("pt-BR")).join(" / ")}` : ""}{item.borda ? ` · BORDA: ${item.borda.nome.toLocaleUpperCase("pt-BR")}${item.bordaSecundaria ? " / " + item.bordaSecundaria.nome.toLocaleUpperCase("pt-BR") : ""} +${money(item.precoBorda)} POR PIZZA (INCLUÍDA)` : ""}{item.observacao ? ` · ALTERAÇÕES: ${item.observacao.toLocaleUpperCase("pt-BR")}` : ""}</span>)}
         {order.observacao && <strong>OBSERVAÇÃO DO PEDIDO: {order.observacao.toLocaleUpperCase("pt-BR")}</strong>}
         <span>Forma selecionada: {paymentLabels[order.pagamento] ?? order.pagamento}</span><strong>Total do pedido: {money(order.total)}</strong><hr />
       </section>)}

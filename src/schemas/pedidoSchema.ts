@@ -4,9 +4,13 @@ const itemPedidoSchema = z.object({
   varianteId: z.number().int().positive().optional(),
   saboresVarianteIds: z.array(z.number().int().positive()).min(2).max(3).optional(),
   bordaId: z.number().int().positive().optional(),
+  bordaSecundariaId: z.number().int().positive().optional(),
   quantidade: z.number().int().min(1).max(50),
   observacao: z.string().trim().max(300).optional(),
 }).strict().superRefine((item, ctx) => {
+  if (item.bordaSecundariaId !== undefined && (item.bordaId === undefined || item.bordaId === item.bordaSecundariaId)) {
+    ctx.addIssue({ code: "custom", path: ["bordaSecundariaId"], message: "Escolha duas bordas diferentes para a borda mista." });
+  }
   const temVarianteUnica = item.varianteId !== undefined;
   const temMultiplosSabores = item.saboresVarianteIds !== undefined;
   if (temVarianteUnica === temMultiplosSabores) {

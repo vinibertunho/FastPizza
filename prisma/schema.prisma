@@ -58,6 +58,7 @@ model Borda {
   preco      Int
   disponivel Boolean      @default(true)
   itens      ItemPedido[]
+  itensSecundarios ItemPedido[] @relation("BordaSecundaria")
 }
 
 model Cliente {
@@ -144,6 +145,8 @@ model ItemPedido {
   variante      Variante @relation(fields: [varianteId], references: [id])
   bordaId       Int?
   borda         Borda?   @relation(fields: [bordaId], references: [id])
+  bordaSecundariaId Int?
+  bordaSecundaria Borda? @relation("BordaSecundaria", fields: [bordaSecundariaId], references: [id], onDelete: Restrict)
   quantidade    Int
   precoUnitario Int
   precoBorda    Int      @default(0)
