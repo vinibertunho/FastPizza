@@ -39,7 +39,10 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 app.get("/", (_req, res) =>
-  sucesso(res, 200, "API FastPizza funcionando.", { status: "online" }),
+  sucesso(res, 200, "API FastPizza funcionando.", {
+    status: "online",
+    ...(app.locals.bordaMistaPronta ? { bordaMista: "pronta" } : {}),
+  }),
 );
 app.use("/api", routes);
 app.use("/api/docs", express.static(path.resolve(process.cwd(), "docs", "swagger")));

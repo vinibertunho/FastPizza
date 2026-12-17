@@ -7,6 +7,7 @@ execFileSync(process.execPath, [path.resolve(process.cwd(), "scripts", "migrate-
   stdio: "inherit",
   env: process.env,
 });
+app.locals.bordaMistaPronta = /\.neon\.tech$/i.test(new URL(process.env.DATABASE_URL!).hostname);
 
 const PORT = Number(process.env.PORT || 3001);
 app.listen(PORT, () => {
