@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { atualizarStatusSchema, pedidoSchema } from "../schemas/pedidoSchema";
 import Endereco from "../models/Endereco";
 import ItemPedido from "../models/ItemPedido";
+import { permitidoNoCardapioOnline } from "../utils/cardapioOnline";
 
 type PedidoInput = z.infer<typeof pedidoSchema>;
 type StatusInput = z.infer<typeof atualizarStatusSchema>["status"];
@@ -70,7 +71,7 @@ class PedidoService {
         where: { id: { in: variantIds }, produto: { disponivel: true } },
         include: { produto: { include: { categoria: true } } },
       });
-      const variantById = new Map(variants.map((variant) => [variant.id, variant]));
+      const variantById = new Map(variants.filter(v => permitidoNoCardapioOnline(v.produto)).map(v => [v.id, v]));
       const borderIds = [...new Set(dados.itens.flatMap((item) => item.bordaId ? [item.bordaId] : []))];
       const borders = await tx.borda.findMany({ where: { id: { in: borderIds }, disponivel: true } });
       const borderById = new Map(borders.map((border) => [border.id, border]));

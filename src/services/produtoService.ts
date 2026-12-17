@@ -3,6 +3,7 @@ import AppError from "../errors/AppError";
 import type { z } from "zod";
 import { produtoSchema } from "../schemas/catalogoSchema";
 import Produto from "../models/Produto";
+import { permitidoNoCardapioOnline } from "../utils/cardapioOnline";
 import { Prisma } from "@prisma/client";
 
 type ProdutoInput = z.infer<typeof produtoSchema>;
@@ -24,6 +25,7 @@ class ProdutoService {
   async listar() {
     const produtos = await prisma.produto.findMany({ where: { disponivel: true }, include: detalhe });
     return produtos
+      .filter(permitidoNoCardapioOnline)
       .map((produto) => Produto.carregar(produto))
       .sort((a, b) => a.compararCodigo(b))
       .map((produto) => produto.paraResposta());
@@ -37,7 +39,7 @@ class ProdutoService {
   }
   async buscarPorId(id: number, incluirIndisponivel = false) {
     const produto = await prisma.produto.findUnique({ where: { id }, include: detalhe });
-    if (!produto || (!incluirIndisponivel && !produto.disponivel)) throw new AppError(404, "PRODUCT_NOT_FOUND", "O produto solicitado não foi encontrado.");
+    if (!produto || (!incluirIndisponivel && (!produto.disponivel || !permitidoNoCardapioOnline(produto)))) throw new AppError(404, "PRODUCT_NOT_FOUND", "O produto solicitado não foi encontrado.");
     return Produto.carregar(produto).paraResposta();
   }
   async buscarPorCategoria(categoriaId: number) {

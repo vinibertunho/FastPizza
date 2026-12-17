@@ -3,12 +3,22 @@ import AppError from "../errors/AppError";
 import type { z } from "zod";
 import { bordaSchema, categoriaSchema } from "../schemas/catalogoSchema";
 import { Prisma } from "@prisma/client";
+import { permitidoNoCardapioOnline } from "../utils/cardapioOnline";
 
 type CategoriaInput = z.infer<typeof categoriaSchema>;
 type BordaInput = z.infer<typeof bordaSchema>;
 
 class CatalogoService {
-  listarCategorias() { return prisma.categoria.findMany({ include: { _count: { select: { produtos: true } } }, orderBy: { nome: "asc" } }); }
+  async listarCategorias() {
+    const categorias = await prisma.categoria.findMany({
+      include: { produtos: { where: { disponivel: true }, select: { nome: true } } },
+      orderBy: { nome: "asc" },
+    });
+    return categorias.map(({ produtos, ...categoria }) => ({
+      ...categoria,
+      _count: { produtos: produtos.filter(({ nome }) => permitidoNoCardapioOnline({ nome, categoria })).length },
+    })).filter(categoria => categoria._count.produtos > 0);
+  }
   async criarCategoria(dados: CategoriaInput) { return prisma.categoria.create({ data: dados }); }
   async atualizarCategoria(id: number, dados: CategoriaInput) {
     if (!await prisma.categoria.findUnique({ where: { id } })) throw new AppError(404, "CATEGORY_NOT_FOUND", "A categoria solicitada não foi encontrada.");

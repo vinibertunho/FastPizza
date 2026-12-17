@@ -18,6 +18,19 @@ const { Prisma } = require("@prisma/client");
 let server;
 let baseUrl;
 
+test("cardápio online aceita bebidas de delivery sem limitar o tamanho e oculta sucos e bebidas do salão", () => {
+  const { permitidoNoCardapioOnline } = require("../dist/src/utils/cardapioOnline.js");
+  const aceita = (categoria, nome) => permitidoNoCardapioOnline({ categoria: { nome: categoria }, nome });
+  for (const nome of ["Refrigerante Lata", "Citrus/Água Tônica Lata", "Água com/sem gás",
+    "H2OH/Limoneto/Chá", "Energético", "Coca-Cola 2 L", "Guaraná 2 L"])
+    assert.equal(aceita("REFRIGERANTES", nome), true);
+  for (const [categoria, nome] of [["DRINKS", "Mojito"], ["SUCOS", "Suco Infantil"],
+    ["SUCOS", "Suco Natural"], ["SUCOS", "Suco de frutas congeladas"], ["SUCOS", "Suco Jarra"],
+    ["CHOPP", "Chopp Torre 2,5 l"], ["APERITIVOS", "Gin"], ["CERVEJAS", "Original Lata"]])
+    assert.equal(aceita(categoria, nome), false);
+  assert.equal(aceita("PIZZAS_SALGADAS", "Escarola"), true);
+});
+
 before(async () => {
   server = app.listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
