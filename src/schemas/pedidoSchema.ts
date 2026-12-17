@@ -29,12 +29,17 @@ export const pedidoSchema = z
     cidade: z.string().trim().max(120).optional(),
     uf: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
     tipoEntrega: z.enum(["DELIVERY", "RETIRADA"]),
-    pagamento: z.enum(["PIX", "CREDITO", "DEBITO", "DINHEIRO"]),
+    pagamento: z.enum(["PIX", "CREDITO", "DEBITO", "DINHEIRO", "TESTE_SEM_PAGAMENTO"]),
+    modoTeste: z.boolean().optional(),
+    trocoPara: z.number().int().positive().max(2147483647).optional(),
     observacao: z.string().trim().max(500).optional(),
     itens: z.array(itemPedidoSchema).min(1).max(50),
   })
   .strict()
   .superRefine((pedido, ctx) => {
+    if (pedido.trocoPara !== undefined && pedido.pagamento !== "DINHEIRO") {
+      ctx.addIssue({ code: "custom", path: ["trocoPara"], message: "Troco só pode ser informado para pagamento em dinheiro." });
+    }
     if (
       pedido.tipoEntrega === "DELIVERY" &&
       !pedido.enderecoId && (!pedido.endereco || !pedido.numero || !pedido.bairro)

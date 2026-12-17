@@ -1,0 +1,2 @@
+ALTER TABLE "Pedido" ADD COLUMN "modoTeste" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN "trocoPara" INTEGER;

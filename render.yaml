@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: fastpizza-api
+    runtime: node
+    plan: free
+    autoDeployTrigger: off
+    buildCommand: npm ci --include=dev && npm run db:generate && npm run build
+    startCommand: ./node_modules/.bin/prisma migrate deploy && npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DELIVERY_FEE_CENTS
+        value: "1000"
+      - key: ALLOW_UNPAID_TEST_ORDERS
+        value: "false"

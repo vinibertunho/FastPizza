@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import AppError from "../errors/AppError";
-import { verificarToken } from "../utils/jwt";
+import { sessaoValida, verificarToken } from "../utils/jwt";
 import prisma from "../database/prisma";
 
 export const autenticar: RequestHandler = async (req, _res, next) => {
@@ -13,9 +13,9 @@ export const autenticar: RequestHandler = async (req, _res, next) => {
     const tokenUser = verificarToken(header.slice(7));
     const usuario = await prisma.usuario.findUnique({
       where: { id: tokenUser.id },
-      select: { perfil: true, ativo: true },
+      select: { perfil: true, ativo: true, senha: true },
     });
-    if (!usuario || !usuario.ativo)
+    if (!usuario || !usuario.ativo || !sessaoValida(tokenUser.sessao, usuario.senha))
       throw new AppError(
         401,
         "INVALID_TOKEN",

@@ -21,6 +21,7 @@ type StoreContextValue = {
   login: (email: string, senha: string) => Promise<void>;
   register: (data: { nome: string; email: string; telefone: string; senha: string }) => Promise<void>;
   logout: () => void; loadOrders: () => Promise<void>; loadRodizio: () => Promise<void>;
+  clearCart: () => void;
   addProduct: (product: Product, variantId: number, borderId: number | null, note: string) => void;
   addMultiFlavorPizza: (ids: number[], borderId: number | null, note: string) => void;
   updateQuantity: (key: string, amount: number) => void;
@@ -119,6 +120,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCart((current) => current.flatMap((item) => item.key !== key ? [item] : item.quantity + amount <= 0 ? [] : [{ ...item, quantity: item.quantity + amount }]));
   }
 
+  function clearCart() {
+    setCart([]);
+  }
+
   const subtotal = useMemo(() => cart.reduce((total, item) => {
     const prices = item.flavorIds?.map((id) => products.flatMap((product) => product.variantes).find((variant) => variant.id === id)?.preco || 0);
     const base = prices && prices.length >= 2 ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : item.product.variantes.find((variant) => variant.id === item.variantId)?.preco || 0;
@@ -126,7 +131,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, 0), [cart, products, borders]);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
 
-  return <StoreContext.Provider value={{ products, categories, borders, cart, user, orders, rodizio, loading, error, notice, setError, setNotice, login, register, logout, loadOrders, loadRodizio, addProduct, addMultiFlavorPizza, updateQuantity, subtotal, cartCount }}>{children}</StoreContext.Provider>;
+  return <StoreContext.Provider value={{ products, categories, borders, cart, user, orders, rodizio, loading, error, notice, setError, setNotice, login, register, logout, loadOrders, loadRodizio, clearCart, addProduct, addMultiFlavorPizza, updateQuantity, subtotal, cartCount }}>{children}</StoreContext.Provider>;
 }
 
 export function useStore() {

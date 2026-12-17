@@ -2,9 +2,10 @@ import { Router } from "express";
 import usuarioController from "../controllers/usuarioController";
 import { autenticar, autorizar } from "../middlewares/authMiddleware";
 import { limitarTentativasLogin } from "../middlewares/loginRateLimit";
+import { limitarRequisicoes } from "../middlewares/rateLimit";
 
 const router = Router();
-router.post("/cadastro", usuarioController.cadastrar);
+router.post("/cadastro", limitarRequisicoes(15, 15 * 60 * 1000, "REGISTRATION_RATE_LIMIT"), usuarioController.cadastrar);
 router.post("/login", limitarTentativasLogin, usuarioController.login);
 router.get("/me", autenticar, usuarioController.me);
 router.get("/", autenticar, autorizar("SUPER_ADMIN"), usuarioController.listar);

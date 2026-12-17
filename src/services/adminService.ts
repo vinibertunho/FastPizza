@@ -1,4 +1,4 @@
-import { StatusPedido } from "@prisma/client";
+import { FormaPagamento, StatusPedido } from "@prisma/client";
 import prisma from "../database/prisma";
 import AppError from "../errors/AppError";
 
@@ -22,7 +22,7 @@ class AdminService {
         }),
         prisma.usuario.count({ where: { ativo: true } }),
         prisma.pedido.aggregate({
-          where: { status: StatusPedido.ENTREGUE },
+          where: { status: StatusPedido.ENTREGUE, modoTeste: false, pagamento: { not: FormaPagamento.TESTE_SEM_PAGAMENTO } },
           _sum: { total: true },
           _count: { _all: true },
         }),

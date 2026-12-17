@@ -25,18 +25,22 @@ export default function CartPage() {
           <div className="cart-item-info">
             <h2>{item.flavorIds?.length ? `Pizza com ${item.flavorIds.length} sabores` : item.product.nome}</h2>
             <p>{item.flavorIds?.length ? [size, flavorNames.join(" · ")].filter(Boolean).join(" · ") : size}</p>
-            {border && <p>Borda: {border.nome}</p>}
+            {border && <p>Borda: {border.nome} <strong>(+{money(border.preco)} por pizza)</strong></p>}
             {item.note && <p>Obs.: {item.note}</p>}
             <div className="cart-item-bottom">
+              <div className="cart-price-breakdown">
+                {border && <small>{money(base * item.quantity)} pizza + {money(border.preco * item.quantity)} borda</small>}
+                <strong>{money((base + (border?.preco || 0)) * item.quantity)}</strong>
+                <small>Total do item{border ? " com borda" : ""}</small>
+              </div>
               <div className="quantity-control"><button onClick={() => updateQuantity(item.key, -1)} aria-label="Diminuir quantidade">−</button><span>{item.quantity}</span><button onClick={() => updateQuantity(item.key, 1)} aria-label="Aumentar quantidade">+</button></div>
-              <strong>{money((base + (border?.preco || 0)) * item.quantity)}</strong>
             </div>
           </div>
         </article>;
       })}</div>
       <aside className="summary-card">
         <h2>Resumo do pedido</h2>
-        <div className="summary-line"><span>Subtotal</span><strong>{money(subtotal)}</strong></div>
+        <div className="summary-line"><span>Subtotal (inclui bordas)</span><strong>{money(subtotal)}</strong></div>
         <div className="summary-line"><span>Taxa de entrega</span><span>A confirmar</span></div>
         <div className="summary-total"><span>Total parcial</span><strong>{money(subtotal)}</strong></div>
         <p className="small-note">{user ? "Você está conectado. Seu pedido ficará associado à sua conta." : "Entre ou crie sua conta para salvar seus dados e continuar com o pedido."} A taxa de entrega e o pagamento serão definidos pela pizzaria.</p>

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "../lib/navigation";
+import { Link, useNavigate } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
 import Icon from "../components/Icon";
 import { request } from "../services/api";
-import type { Address } from "../types";
+import { money, type Address, type CartItem } from "../types";
 
 type AddressForm = Omit<Address, "id" | "principal">;
 type CepResult = Pick<Address, "cep" | "logradouro" | "bairro" | "cidade" | "uf">;
@@ -30,8 +30,26 @@ function formatCepInput(value: string) {
   return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
 }
 
+function orderItems(cart: CartItem[]) {
+  return cart.map((item) => {
+    const selection = item.flavorIds?.length ? { saboresVarianteIds: item.flavorIds }
+      : item.variantId ? { varianteId: item.variantId } : null;
+    if (!selection) throw new Error("Volte ao cardápio e selecione o tamanho do item.");
+    return { ...selection, ...(item.borderId ? { bordaId: item.borderId } : {}), quantidade: item.quantity,
+      ...(item.note.trim() ? { observacao: item.note.trim() } : {}) };
+  });
+}
+
+function parseReais(value: string): number | null {
+  const match = /^(\d{1,8})(?:[,.](\d{1,2}))?$/.exec(value.trim());
+  if (!match) return null;
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return cents > 0 && cents <= 2147483647 ? cents : null;
+}
+
 export default function CheckoutPage() {
-  const { user } = useStore();
+  const { user, cart, clearCart, loadOrders } = useStore();
+  const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2>(1);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
@@ -40,8 +58,14 @@ export default function CheckoutPage() {
   const [loadingAddresses, setLoadingAddresses] = useState(true);
   const [cepLookupStatus, setCepLookupStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [savingAddress, setSavingAddress] = useState(false);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [payment, setPayment] = useState<"CREDITO" | "DINHEIRO" | "PIX">("CREDITO");
+  const [needsChange, setNeedsChange] = useState(false);
+  const [cashAmount, setCashAmount] = useState("");
+  const [quote, setQuote] = useState<{ subtotal: number; taxaEntrega: number; total: number } | null>(null);
   const [error, setError] = useState("");
   const lastLookedUpCep = useRef("");
+  const allowUnpaidTestOrders = process.env.NEXT_PUBLIC_ALLOW_UNPAID_TEST_ORDERS === "true";
 
   useEffect(() => {
     let active = true;
@@ -58,6 +82,19 @@ export default function CheckoutPage() {
   }, []);
 
   const selectedAddress = addresses.find((item) => item.id === selectedAddressId) ?? null;
+
+  useEffect(() => {
+    if (step !== 2 || !selectedAddress || !cart.length || !allowUnpaidTestOrders) return;
+    let active = true;
+    setQuote(null);
+    try {
+      void request<{ subtotal: number; taxaEntrega: number; total: number }>("/pedidos/cotacao", {
+        method: "POST", body: JSON.stringify({ enderecoId: selectedAddress.id, tipoEntrega: "DELIVERY", pagamento: "DINHEIRO", itens: orderItems(cart) }),
+      }).then((result) => { if (active) setQuote(result); })
+        .catch((cause: Error) => { if (active) setError(cause.message); });
+    } catch (cause) { setError((cause as Error).message); }
+    return () => { active = false; };
+  }, [step, selectedAddress, cart, allowUnpaidTestOrders]);
 
   useEffect(() => {
     const cep = address.cep.replace(/\D/g, "");
@@ -129,6 +166,45 @@ export default function CheckoutPage() {
     }
   }
 
+  async function submitTestOrder() {
+    if (!selectedAddress) {
+      setError("Selecione ou cadastre um endereço antes de enviar o pedido.");
+      return;
+    }
+    if (!cart.length) {
+      setError("Seu carrinho está vazio.");
+      return;
+    }
+    const changeAmount = payment === "DINHEIRO" && needsChange ? parseReais(cashAmount) : null;
+    if (!quote || (payment === "DINHEIRO" && needsChange && (changeAmount === null || changeAmount < quote.total))) {
+      setError("Informe um valor em dinheiro igual ou maior que o total do pedido.");
+      return;
+    }
+
+    setSubmittingOrder(true);
+    setError("");
+    try {
+      await request("/pedidos", {
+        method: "POST",
+        body: JSON.stringify({
+          enderecoId: selectedAddress.id,
+          tipoEntrega: "DELIVERY",
+          pagamento: payment,
+          modoTeste: true,
+          ...(changeAmount !== null ? { trocoPara: changeAmount } : {}),
+          itens: orderItems(cart),
+        }),
+      });
+      clearCart();
+      await loadOrders();
+      navigate("/pedidos");
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setSubmittingOrder(false);
+    }
+  }
+
   return <section className="content-section checkout-page">
     <p className="eyebrow red">FINALIZAÇÃO</p>
     <h1>Endereço e pagamento</h1>
@@ -169,8 +245,25 @@ export default function CheckoutPage() {
     </section> : <section className="checkout-step-card">
       <div className="checkout-step-heading"><div><p className="admin-eyebrow">ETAPA 2 DE 2</p><h2>Pagamento</h2><p>O endereço de entrega foi selecionado.</p></div></div>
       {selectedAddress && <div className="checkout-selected-address"><span>ENTREGA EM</span><strong>{selectedAddress.apelido || selectedAddress.logradouro}</strong><p>{formatAddress(selectedAddress)}</p></div>}
-      <div className="payment-pending"><span aria-hidden="true">⏳</span><div><strong>Formas de pagamento em confirmação</strong><p>A pizzaria ainda está confirmando as opções e como será feita a cobrança. Nenhuma cobrança ou pedido será enviado nesta etapa.</p></div></div>
-      <div className="checkout-payment-actions"><button className="text-link" type="button" onClick={() => setStep(1)}>← Voltar ao endereço</button><Link className="primary-button back-to-cart" to="/carrinho">Voltar ao carrinho</Link></div>
+      {allowUnpaidTestOrders ? <>
+        <fieldset className="checkout-payment-options"><legend>Como deseja pagar?</legend>
+          {([ ["CREDITO", "Cartão de crédito na entrega"], ["DINHEIRO", "Dinheiro na entrega"], ["PIX", "Pix antecipado"] ] as const).map(([value, label]) =>
+            <label className={`saved-address-option${payment === value ? " selected" : ""}`} key={value}>
+              <input type="radio" name="payment" checked={payment === value} onChange={() => { setPayment(value); setError(""); }} /><strong>{label}</strong>
+            </label>)}
+        </fieldset>
+        {payment === "DINHEIRO" && <div className="checkout-change">
+          <label className="change-toggle"><input type="checkbox" checked={needsChange} onChange={(event) => setNeedsChange(event.target.checked)} /> Precisa de troco?</label>
+          {needsChange && <><label>Vai pagar com quanto? (R$)<input inputMode="decimal" value={cashAmount} placeholder="Ex.: 100,00" onChange={(event) => setCashAmount(event.target.value)} /></label>
+            {quote && parseReais(cashAmount) !== null && <p role="status">{parseReais(cashAmount)! < quote.total ? "O valor precisa ser igual ou maior que o total." : `Troco: ${money(parseReais(cashAmount)! - quote.total)}`}</p>}</>}
+        </div>}
+        {quote && <p className="checkout-quote">Subtotal: {money(quote.subtotal)} · Entrega: {money(quote.taxaEntrega)} · <strong>Total: {money(quote.total)}</strong></p>}
+        <div className="payment-pending checkout-test-order"><span aria-hidden="true">🧪</span><div><strong>Pedido de teste — sem pagamento</strong><p>Nenhuma cobrança será feita. O pedido ficará marcado como “NÃO PAGO · TESTE”, aparecerá nas comandas e ficará fora das vendas e do fechamento de caixa.</p></div></div>
+        <div className="checkout-payment-actions"><button className="text-link" type="button" onClick={() => setStep(1)}>← Voltar ao endereço</button><button className="primary-button" type="button" onClick={() => void submitTestOrder()} disabled={submittingOrder || !quote || (payment === "DINHEIRO" && needsChange && (parseReais(cashAmount) === null || parseReais(cashAmount)! < quote.total))}>{submittingOrder ? "Enviando pedido…" : "Enviar pedido de teste"} <span>→</span></button></div>
+      </> : <>
+        <div className="payment-pending"><span aria-hidden="true">⏳</span><div><strong>Formas de pagamento em confirmação</strong><p>A pizzaria ainda está confirmando as opções e como será feita a cobrança. Nenhuma cobrança ou pedido será enviado nesta etapa.</p></div></div>
+        <div className="checkout-payment-actions"><button className="text-link" type="button" onClick={() => setStep(1)}>← Voltar ao endereço</button><Link className="primary-button back-to-cart" to="/carrinho">Voltar ao carrinho</Link></div>
+      </>}
     </section>}
   </section>;
 }

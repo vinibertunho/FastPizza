@@ -16,6 +16,8 @@ function idPedido(value: unknown) {
 }
 
 class PedidoController {
+  cotar: RequestHandler = async (req, res) =>
+    sucesso(res, 200, "Cotação calculada com sucesso.", await pedidoService.cotar(req.usuario!.id, pedidoSchema.parse(req.body)));
   criar: RequestHandler = async (req, res) =>
     sucesso(
       res,

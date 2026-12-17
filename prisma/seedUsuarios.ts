@@ -9,18 +9,10 @@ async function main() {
 
     console.log("[FastPizza] Iniciando cadastro de usuários...");
 
-    const senha = process.env.SEED_PASSWORD;
-
-    if (!senha || senha.length < 8) {
-        throw new Error("Configure a SEED_PASSWORD no arquivo .env.");
-    }
-
     const telefoneCliente = process.env.SEED_CLIENTE_TELEFONE?.trim();
     if (!telefoneCliente || telefoneCliente.length < 8) {
         throw new Error("Configure um telefone de teste em SEED_CLIENTE_TELEFONE no arquivo .env.");
     }
-
-    const senhaHash = await bcrypt.hash(senha, 12);
 
     const usuarios = [
         {
@@ -60,11 +52,15 @@ async function main() {
                     data: { nome: existente.nome, telefone: telefoneCliente, usuarioId: existente.id }
                 });
             }
-            console.log(
-                `[INFO] Usuário já cadastrado: ${usuario.email}`
-            );
+            console.log(`[INFO] Perfil já cadastrado: ${usuario.perfil}`);
             continue;
         }
+
+        const senha = process.env[`SEED_PASSWORD_${usuario.perfil}`] ??
+            (process.env.NODE_ENV !== "production" ? process.env.SEED_PASSWORD : undefined);
+        if (!senha || senha.length < 12)
+            throw new Error(`Configure SEED_PASSWORD_${usuario.perfil} com pelo menos 12 caracteres.`);
+        const senhaHash = await bcrypt.hash(senha, 12);
 
         await prisma.usuario.create({
             data: {
@@ -90,11 +86,8 @@ async function main() {
 }
 
 main()
-    .catch((error) => {
-        console.error(
-            "[ERRO] Falha ao cadastrar os usuários:",
-            error
-        );
+    .catch(() => {
+        console.error("[ERRO] Falha ao cadastrar usuários. Confira a configuração e o acesso ao banco.");
 
         process.exitCode = 1;
     })

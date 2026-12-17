@@ -7,6 +7,7 @@ import pedidoRoutes from "./pedidoRoutes";
 import adminRoutes from "./adminRoutes";
 import rodizioRoutes from "./rodizioRoutes";
 import enderecoRoutes from "./enderecoRoutes";
+import caixaRoutes from "./caixaRoutes";
 
 const router = Router();
 
@@ -18,5 +19,6 @@ router.use("/pedidos", pedidoRoutes);
 router.use("/admin", adminRoutes);
 router.use("/rodizio", rodizioRoutes);
 router.use("/enderecos", enderecoRoutes);
+router.use("/caixa", caixaRoutes);
 
 export default router;

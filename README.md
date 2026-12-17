@@ -28,6 +28,8 @@ DELIVERY_FEE_CENTS=
 
 `DELIVERY_FEE_CENTS` precisa ser definido pela pizzaria antes de aceitar pedidos delivery. A API não inventa uma taxa. Retirada não cobra taxa.
 
+Para testar localmente o envio de pedidos sem cobrança, habilite `ALLOW_UNPAID_TEST_ORDERS=true` no `.env` da raiz e `NEXT_PUBLIC_ALLOW_UNPAID_TEST_ORDERS=true` em `frontend/.env.local`. Esse método é identificado como `NÃO PAGO · TESTE`, aparece nas comandas e fica fora dos totais de vendas e do fechamento de caixa. Não habilite essa opção em produção; ambos os valores locais ficam ignorados pelo Git.
+
 ## Banco de dados
 
 Depois de conferir a `DATABASE_URL`, aplique somente as migrações incrementais:

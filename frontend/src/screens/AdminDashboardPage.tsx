@@ -41,7 +41,7 @@ export default function AdminDashboardPage() {
     </header>
 
     <section className="admin-dashboard-content">
-      <div className="admin-heading-row"><div><p className="admin-eyebrow">VISÃO GERAL</p><h1>Painel administrativo</h1><p className="admin-muted">Resumo atualizado diretamente do sistema Fast Pizza.</p></div><div className="admin-dashboard-actions"><Link className="admin-manage-link" to="/admin/pedidos">Ver pedidos</Link><Link className="admin-manage-link" to="/admin/sabores">Gerenciar sabores</Link><button className="admin-refresh" onClick={() => void loadDashboard()} disabled={loading}>{loading ? "Atualizando…" : "Atualizar dados"}</button></div></div>
+      <div className="admin-heading-row"><div><p className="admin-eyebrow">VISÃO GERAL</p><h1>Painel administrativo</h1><p className="admin-muted">Resumo atualizado diretamente do sistema Fast Pizza.</p></div><div className="admin-dashboard-actions"><Link className="admin-manage-link" to="/admin/pedidos">Ver pedidos</Link><Link className="admin-manage-link" to="/admin/caixa">Fechar caixa</Link><Link className="admin-manage-link" to="/admin/sabores">Gerenciar sabores</Link><button className="admin-refresh" onClick={() => void loadDashboard()} disabled={loading}>{loading ? "Atualizando…" : "Atualizar dados"}</button></div></div>
 
       {error && <div className="admin-alert" role="alert"><div><strong>Não foi possível carregar o painel</strong><span>{error}</span></div><button onClick={() => void loadDashboard()}>Tentar novamente</button></div>}
 

@@ -39,7 +39,8 @@ export default class Usuario {
   }
 
   async podeAutenticar(senha: string): Promise<boolean> {
-    return this.ativo && bcrypt.compare(senha, this.#senhaHash);
+    const senhaCorreta = await bcrypt.compare(senha, this.#senhaHash);
+    return this.ativo && senhaCorreta;
   }
 
   podePerderAcessoDeAdministrador(

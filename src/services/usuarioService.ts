@@ -26,6 +26,9 @@ const usuarioPublico = {
   cliente: { select: { id: true, nome: true, telefone: true } },
 } as const;
 
+// Hash público sem conta associada, usado para reduzir diferenças de tempo no login.
+const senhaInexistente = "$2b$12$vY6A7nbYO4U2puOATdi3GubcN9RJ/xX/VREwvkeLqMY1whijR03Ze";
+
 class UsuarioService {
   async cadastrarCliente(dados: Cadastro) {
     const hash = await bcrypt.hash(dados.senha, 12);
@@ -46,12 +49,14 @@ class UsuarioService {
     const usuario = await prisma.usuario.findUnique({
       where: { email: dados.email },
     });
-    if (!usuario)
+    if (!usuario) {
+      await bcrypt.compare(dados.senha, senhaInexistente);
       throw new AppError(
         401,
         "INVALID_CREDENTIALS",
         "E-mail ou senha inválidos.",
       );
+    }
     const modelo = Usuario.carregar(usuario);
     if (!(await modelo.podeAutenticar(dados.senha))) {
       throw new AppError(
@@ -61,7 +66,7 @@ class UsuarioService {
       );
     }
     return {
-      token: gerarToken({ id: modelo.id, perfil: modelo.perfil }),
+      token: gerarToken({ id: modelo.id, perfil: modelo.perfil, senhaHash: usuario.senha }),
       usuario: modelo.dadosParaLogin(),
     };
   }

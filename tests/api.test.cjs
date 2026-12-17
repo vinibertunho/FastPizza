@@ -134,7 +134,7 @@ test("customer registration, login, profile and admin-route protection work end 
     if (args.where.email) return storedUser ?? null;
     if (args.where.id) {
       if (args.select?.cliente) return storedUser ? publicUser : null;
-      if (args.select?.ativo && args.select?.perfil) return storedUser ? { ativo: true, perfil: "CLIENTE" } : null;
+      if (args.select?.ativo && args.select?.perfil) return storedUser ? { ativo: true, perfil: "CLIENTE", senha: storedUser.senha } : null;
       return storedUser ? publicUser : null;
     }
     return null;
@@ -177,6 +177,12 @@ test("customer registration, login, profile and admin-route protection work end 
     });
     assert.equal(badLogin.status, 401);
     assert.equal((await badLogin.json()).code, "INVALID_CREDENTIALS");
+
+    storedUser.senha = await bcrypt.hash("nova-senha-teste", 4);
+    const oldSession = await fetch(`${baseUrl}/api/usuarios/me`, {
+      headers: { authorization: `Bearer ${loginBody.data.token}` },
+    });
+    assert.equal(oldSession.status, 401);
   } finally {
     prisma.usuario.create = originalCreate;
     prisma.usuario.findUnique = originalFindUnique;
@@ -195,8 +201,9 @@ test("only administrators can pause a pizza flavor, and paused flavors are rejec
   const originalTransaction = prisma.$transaction;
   const adminId = 987650;
   const customerId = 987651;
-  const adminToken = gerarToken({ id: adminId, perfil: "SUPER_ADMIN" });
-  const customerToken = gerarToken({ id: customerId, perfil: "CLIENTE" });
+  const senhaHash = "hash-sintetico-para-teste";
+  const adminToken = gerarToken({ id: adminId, perfil: "SUPER_ADMIN", senhaHash });
+  const customerToken = gerarToken({ id: customerId, perfil: "CLIENTE", senhaHash });
   const pizza = {
     id: 987652, codigo: "TEST", nome: "Pizza Teste", descricao: null, ingredientes: [], imagem: null,
     disponivel: true, categoriaId: 1, categoria: { id: 1, nome: "PIZZAS_SALGADAS" },
@@ -204,8 +211,8 @@ test("only administrators can pause a pizza flavor, and paused flavors are rejec
     criadoEm: new Date("2026-01-01T00:00:00.000Z"), atualizadoEm: new Date("2026-01-01T00:00:00.000Z"),
   };
   prisma.usuario.findUnique = async ({ where }) => where.id === adminId
-    ? { perfil: "SUPER_ADMIN", ativo: true }
-    : where.id === customerId ? { perfil: "CLIENTE", ativo: true } : null;
+    ? { perfil: "SUPER_ADMIN", ativo: true, senha: senhaHash }
+    : where.id === customerId ? { perfil: "CLIENTE", ativo: true, senha: senhaHash } : null;
   prisma.produto.findMany = async ({ where }) => where?.disponivel === true
     ? (pizza.disponivel ? [{ ...pizza }] : [])
     : [{ ...pizza }];

@@ -85,7 +85,14 @@ const errorMiddleware: ErrorRequestHandler = (error, _req, res, _next) => {
       });
   }
 
-  console.error("Erro interno da API:", error);
+  if (error?.type === "entity.parse.failed" || error?.type === "entity.too.large") {
+    const statusCode = error.type === "entity.too.large" ? 413 : 400;
+    return res.status(statusCode).json({
+      success: false, statusCode, code: "INVALID_BODY", message: "Corpo da requisição inválido ou muito grande.",
+    });
+  }
+  // Mensagens e stacks podem conter consultas, senhas ou dados pessoais.
+  console.error("Erro interno da API.", { tipo: error instanceof Error ? error.name : "UnknownError" });
   return res.status(500).json({
     success: false,
     statusCode: 500,

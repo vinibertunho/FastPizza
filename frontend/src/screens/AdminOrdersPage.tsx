@@ -19,6 +19,8 @@ type AdminOrder = {
   status: string;
   tipoEntrega: string;
   pagamento: string;
+  modoTeste: boolean;
+  trocoPara: number | null;
   subtotal: number;
   taxaEntrega: number;
   total: number;
@@ -47,9 +49,10 @@ const statusLabels: Record<string, string> = {
 
 const paymentLabels: Record<string, string> = {
   PIX: "Pix",
-  CREDITO: "Cartão de crédito",
-  DEBITO: "Cartão de débito",
-  DINHEIRO: "Dinheiro",
+  CREDITO: "Cartão na entrega (crédito)",
+  DEBITO: "Cartão na entrega (débito)",
+  DINHEIRO: "Dinheiro na entrega",
+  TESTE_SEM_PAGAMENTO: "NÃO PAGO · TESTE",
 };
 
 function customizationText(text: string) {
@@ -129,6 +132,7 @@ export default function AdminOrdersPage() {
       <Link className="admin-brand" to="/admin/pedidos"><span>FP</span><span>Fast Pizza<small>Pedidos</small></span></Link>
       <div className="admin-topbar-actions">
         {session.usuario.perfil !== "ATENDENTE" && <Link className="admin-store-link" to="/admin/painel">Visão geral</Link>}
+        <Link className="admin-store-link" to="/admin/caixa">Fechar caixa</Link>
         <Link className="admin-store-link" to="/">Abrir loja</Link>
         <div className="admin-user-chip"><span className="admin-avatar">{session.usuario.nome.slice(0, 1).toUpperCase()}</span><span><strong>{session.usuario.nome}</strong><small>{session.usuario.perfil === "SUPER_ADMIN" ? "Administradora" : session.usuario.perfil === "ATENDENTE" ? "Atendimento" : "Gerente"}</small></span></div>
         <button className="admin-logout" onClick={signOut}>Sair</button>
@@ -138,7 +142,7 @@ export default function AdminOrdersPage() {
     <section className="admin-dashboard-content">
       <div className="admin-heading-row">
         <div><p className="admin-eyebrow">ATENDIMENTO</p><h1>Pedidos</h1><p className="admin-muted">Confira o pedido e confirme para abrir a comanda pronta para impressão.</p></div>
-        <button className="admin-refresh" onClick={() => void loadOrders()} disabled={loading}>{loading ? "Atualizando…" : "Atualizar pedidos"}</button>
+        <div className="cash-close-actions"><Link className="admin-manage-link" to="/admin/caixa">Fechar caixa</Link><button className="admin-refresh" onClick={() => void loadOrders()} disabled={loading}>{loading ? "Atualizando…" : "Atualizar pedidos"}</button></div>
       </div>
 
       {error && <div className="admin-alert" role="alert"><div><strong>Não foi possível carregar ou atualizar os pedidos</strong><span>{error}</span></div><button onClick={() => void loadOrders()}>Tentar novamente</button></div>}
@@ -153,13 +157,15 @@ export default function AdminOrdersPage() {
               : item.variante.produto.nome;
             return <div className="admin-order-line" key={`${order.id}-${index}`}>
               <strong>{item.quantidade} × {title} <small>({item.variante.nome})</small></strong>
-              <span>{money(item.subtotal)}</span>
-              {item.borda && <small className="admin-order-detail">Borda: {item.borda.nome} · {money(item.precoBorda)}</small>}
+              <span>{money(item.subtotal)} {item.borda && <small>(inclui borda)</small>}</span>
+              {item.borda && <small className="admin-order-detail">Borda: {item.borda.nome} · +{money(item.precoBorda)} por pizza · já incluída no valor do item</small>}
               {item.observacao && <strong className="admin-order-customization">PERSONALIZAÇÃO: {customizationText(item.observacao)}{/\b(adicional|extra)\b/i.test(item.observacao) ? " · ADICIONAL: VALOR A CONFIRMAR (NÃO INCLUSO NO TOTAL)" : ""}</strong>}
             </div>;
           })}</div>
           {order.observacao && <p className="admin-order-detail"><strong>OBSERVAÇÃO DO PEDIDO:</strong> {customizationText(order.observacao)}</p>}
           <div className="admin-order-meta"><span>{order.tipoEntrega === "DELIVERY" ? `Delivery · ${addressText(order)}` : "Retirada"}</span><span>Pagamento: {paymentLabels[order.pagamento] ?? order.pagamento}</span><span>Total: <strong>{money(order.total)}</strong></span></div>
+          {order.modoTeste && <strong className="admin-order-customization">PEDIDO DE TESTE · NÃO COBRADO</strong>}
+          {order.pagamento === "DINHEIRO" && <p className="admin-order-detail">{order.trocoPara != null ? `Troco para ${money(order.trocoPara)} · Troco: ${money(order.trocoPara - order.total)}` : "Não precisa de troco"}</p>}
           <div className="admin-order-actions">
             <button className="admin-refresh" onClick={() => setPrintOrder(order)}>Imprimir comanda</button>
             {order.status === "PENDENTE" && <button className="admin-manage-link" disabled={busyId !== null} onClick={() => void confirmAndPrint(order)}>{busyId === order.id ? "Confirmando…" : "Aceitar e imprimir"}</button>}
@@ -172,22 +178,27 @@ export default function AdminOrdersPage() {
 
     {printOrder && <article className="receipt-print" aria-hidden="true">
       <header><strong>FAST PIZZA</strong><span>COMANDA INTERNA · PEDIDO #{printOrder.id}</span></header>
-      <p>{new Date(printOrder.criadoEm).toLocaleString("pt-BR")}</p>
-      <hr />
-      <p><strong>CLIENTE:</strong> {printOrder.cliente.nome}<br /><strong>TELEFONE:</strong> {printOrder.cliente.telefone}</p>
-      <p><strong>{printOrder.tipoEntrega === "DELIVERY" ? "ENTREGA" : "RETIRADA"}:</strong> {printOrder.tipoEntrega === "DELIVERY" ? addressText(printOrder) : "Retirada no balcão"}</p>
+      <p className="receipt-date">{new Date(printOrder.criadoEm).toLocaleString("pt-BR")}</p>
+      <section className="receipt-customer-block">
+        <strong className="receipt-customer-name">{printOrder.cliente.nome.toLocaleUpperCase("pt-BR")}</strong>
+        <span>TELEFONE: {printOrder.cliente.telefone}</span>
+        <strong>{printOrder.tipoEntrega === "DELIVERY" ? "ENDEREÇO DE ENTREGA" : "RETIRADA NO BALCÃO"}</strong>
+        {printOrder.tipoEntrega === "DELIVERY" && <span>{addressText(printOrder)}</span>}
+      </section>
       <hr />
       {printOrder.itens.map((item, index) => <section className="receipt-item" key={`${printOrder.id}-receipt-${index}`}>
         <strong>{item.quantidade} × {item.sabores.length > 1 ? "PIZZA DE " : ""}{item.variante.produto.nome.toLocaleUpperCase("pt-BR")} ({item.variante.nome})</strong>
         {item.sabores.length > 1 && <span>SABORES: {item.sabores.map((flavor) => flavor.variante.produto.nome.toLocaleUpperCase("pt-BR")).join(" / ")}</span>}
-        {item.borda && <span>BORDA: {item.borda.nome.toLocaleUpperCase("pt-BR")} · {money(item.precoBorda)}</span>}
-        <span>Valor do item: {money(item.subtotal)}</span>
-        {item.observacao && <strong className="receipt-customization">PERSONALIZAÇÃO: {customizationText(item.observacao)}{/\b(adicional|extra)\b/i.test(item.observacao) ? " · ADICIONAL: VALOR A CONFIRMAR (NÃO INCLUSO NO TOTAL)" : ""}</strong>}
+        {item.borda && <span>BORDA: {item.borda.nome.toLocaleUpperCase("pt-BR")} · +{money(item.precoBorda)} POR PIZZA · INCLUÍDA NO TOTAL DO ITEM</span>}
+        <span>VALOR DO ITEM (PIZZA{item.borda ? " + BORDA" : ""}): {money(item.subtotal)}</span>
+        {item.observacao && <strong className="receipt-customization">ALTERAÇÕES: {customizationText(item.observacao)}{/\b(adicional|extra)\b/i.test(item.observacao) ? " · ADICIONAL: VALOR A CONFIRMAR (NÃO INCLUSO NO TOTAL)" : ""}</strong>}
       </section>)}
       <hr />
       {printOrder.observacao && <p><strong>OBSERVAÇÃO DO PEDIDO:</strong> {customizationText(printOrder.observacao)}</p>}
       <p>Subtotal: {money(printOrder.subtotal)}<br />Entrega: {money(printOrder.taxaEntrega)}<br /><strong>TOTAL: {money(printOrder.total)}</strong></p>
       <p>Pagamento: {paymentLabels[printOrder.pagamento] ?? printOrder.pagamento}</p>
+      {printOrder.modoTeste && <p><strong>PEDIDO DE TESTE · NÃO COBRADO</strong></p>}
+      {printOrder.pagamento === "DINHEIRO" && <p><strong>{printOrder.trocoPara != null ? `TROCO PARA ${money(printOrder.trocoPara)} · TROCO: ${money(printOrder.trocoPara - printOrder.total)}` : "NÃO PRECISA DE TROCO"}</strong></p>}
       <hr />
       <footer>Documento interno para produção e atendimento. Não é documento fiscal.</footer>
     </article>}

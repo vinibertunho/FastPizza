@@ -17,6 +17,7 @@ model Usuario {
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
   cliente      Cliente?
+  fechamentosCaixa FechamentoCaixa[]
 }
 
 model Categoria {
@@ -105,16 +106,34 @@ model Pedido {
   uf           String?
   tipoEntrega  TipoEntrega
   pagamento    FormaPagamento
+  modoTeste    Boolean        @default(false)
+  trocoPara    Int?
   status       StatusPedido   @default(PENDENTE)
   subtotal     Int
   taxaEntrega  Int            @default(0)
   total        Int
   observacao   String?
+  fechamentoCaixaId Int?
+  fechamentoCaixa FechamentoCaixa? @relation(fields: [fechamentoCaixaId], references: [id], onDelete: SetNull)
+  statusNoFechamento StatusPedido?
   itens        ItemPedido[]
   criadoEm     DateTime       @default(now())
   atualizadoEm DateTime       @updatedAt
 
   @@index([enderecoId])
+  @@index([fechamentoCaixaId])
+}
+
+model FechamentoCaixa {
+  id                 Int       @id @default(autoincrement())
+  fechadoPorId       Int?
+  fechadoPor         Usuario?  @relation(fields: [fechadoPorId], references: [id], onDelete: SetNull)
+  quantidadePedidos  Int
+  totalCentavos      Int
+  pedidos            Pedido[]
+  criadoEm           DateTime  @default(now())
+
+  @@index([criadoEm])
 }
 
 model ItemPedido {
@@ -178,6 +197,7 @@ enum FormaPagamento {
   CREDITO
   DEBITO
   DINHEIRO
+  TESTE_SEM_PAGAMENTO
 }
 
 enum StatusPedido {

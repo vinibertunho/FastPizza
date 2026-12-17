@@ -27,7 +27,22 @@ function taxaEntrega(): number {
 }
 
 class PedidoService {
-  async criar(usuarioId: number, dados: PedidoInput) {
+  criar(usuarioId: number, dados: PedidoInput) {
+    return this.processar(usuarioId, dados, false);
+  }
+
+  cotar(usuarioId: number, dados: PedidoInput) {
+    return this.processar(usuarioId, dados, true);
+  }
+
+  private async processar(usuarioId: number, dados: PedidoInput, apenasCotacao: boolean) {
+    const modoTeste = dados.modoTeste === true || dados.pagamento === FormaPagamento.TESTE_SEM_PAGAMENTO;
+    if (
+      !apenasCotacao && modoTeste &&
+      process.env.ALLOW_UNPAID_TEST_ORDERS !== "true"
+    ) {
+      throw new AppError(403, "TEST_ORDERS_DISABLED", "Pedidos de teste sem pagamento estão desativados.");
+    }
     const cliente = await prisma.cliente.findUnique({ where: { usuarioId } });
     if (!cliente) throw new AppError(409, "CUSTOMER_PROFILE_REQUIRED", "O cadastro precisa estar vinculado a um perfil de cliente para realizar pedidos.");
     const fee = dados.tipoEntrega === "DELIVERY" ? taxaEntrega() : 0;
@@ -93,6 +108,10 @@ class PedidoService {
         };
       });
       if (!Number.isSafeInteger(subtotal + fee)) throw new AppError(400, "ORDER_TOTAL_INVALID", "O total do pedido excede o limite permitido.");
+      if (dados.trocoPara !== undefined && dados.trocoPara < subtotal + fee) {
+        throw new AppError(400, "INVALID_CHANGE_AMOUNT", "O valor em dinheiro deve ser igual ou maior que o total do pedido.");
+      }
+      if (apenasCotacao) return { subtotal, taxaEntrega: fee, total: subtotal + fee };
 
       return tx.pedido.create({
         data: {
@@ -100,6 +119,8 @@ class PedidoService {
           ...enderecoSnapshot,
           tipoEntrega: dados.tipoEntrega as TipoEntrega,
           pagamento: dados.pagamento as FormaPagamento,
+          modoTeste,
+          trocoPara: dados.trocoPara ?? null,
           observacao: dados.observacao ?? null,
           subtotal,
           taxaEntrega: fee,
@@ -140,9 +161,11 @@ class PedidoService {
       ENTREGUE: ["SUPER_ADMIN", "GERENTE", "ATENDENTE"],
     };
     if (!autorizados[status].includes(perfil)) throw new AppError(403, "FORBIDDEN", "Seu perfil não pode realizar essa atualização.");
+    if (status === "CANCELADO" && pedido.fechamentoCaixaId !== null)
+      throw new AppError(409, "CASH_ALREADY_CLOSED", "Este pedido já consta em um fechamento de caixa.");
     if (!fluxo[pedido.status].includes(status as StatusPedido)) throw new AppError(409, "INVALID_ORDER_TRANSITION", "Essa mudança de status não é permitida para o pedido.");
     const atualizado = await prisma.pedido.updateMany({
-      where: { id, status: pedido.status },
+      where: { id, status: pedido.status, ...(status === "CANCELADO" ? { fechamentoCaixaId: null } : {}) },
       data: { status: status as StatusPedido },
     });
     if (atualizado.count === 0) {
