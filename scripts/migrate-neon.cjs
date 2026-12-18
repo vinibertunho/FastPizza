@@ -27,7 +27,13 @@ async function main() {
     if (pending.some(name => name !== targetMigration)) throw new Error('Há outras migrações pendentes; revisão necessária.');
     if (pending.length > 0) {
       console.log('Neon: banco e histórico conferidos; aplicando borda mista.');
-      execFileSync(process.execPath, [require.resolve('prisma/build/index.js'), 'migrate', 'deploy'], { stdio: 'inherit', env: process.env });
+      // O Prisma Migrate precisa da conexão direta do mesmo endpoint Neon.
+      const directUrl = new URL(url);
+      directUrl.hostname = directUrl.hostname.replace(/-pooler(?=\.)/i, '');
+      directUrl.searchParams.delete('pgbouncer');
+      execFileSync(process.execPath, [require.resolve('prisma/build/index.js'), 'migrate', 'deploy'], {
+        stdio: 'inherit', env: { ...process.env, DATABASE_URL: directUrl.toString() },
+      });
     }
     await prisma.$queryRaw`SELECT "bordaSecundariaId" FROM "ItemPedido" LIMIT 0`;
     console.log('Neon: coluna da borda mista verificada.');
