@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { request } from "../services/api";
 import { borderPrice } from "../types";
+import { excludesThreeFlavors } from "../../../shared/pizzaRules";
 import type { Border, CartItem, Category, Order, Product, Rodizio, User } from "../types";
 
 function readCart(): CartItem[] {
@@ -107,6 +108,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const first = selected[0]!;
     if (selected.some((variant) => variant!.nome !== first.nome)) throw new Error("Escolha sabores do mesmo tamanho.");
     if (ids.length === 3 && first.nome.trim().toLocaleUpperCase("pt-BR") === "BROTO") throw new Error("Pizza broto pode ter no máximo dois sabores.");
+    if (ids.length === 3 && selected.some((variant) => variant && excludesThreeFlavors(variant.product))) {
+      throw new Error("Um dos sabores escolhidos aceita no máximo dois sabores na pizza.");
+    }
     const key = `${ids.length}:${ids.slice().sort((a, b) => a - b).join(":")}:${borderId ?? "none"}:${secondaryBorderId ?? "none"}:${note.trim()}`;
     setCart((current) => {
       const existing = current.find((item) => item.key === key);

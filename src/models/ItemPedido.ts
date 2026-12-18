@@ -1,8 +1,9 @@
 import AppError from "../errors/AppError";
+import { excludesThreeFlavors } from "../../shared/pizzaRules";
 
 type VarianteSabor = {
   nome: string;
-  produto: { categoria: { nome: string } };
+  produto: { nome?: string; ingredientes?: readonly string[]; categoria: { nome: string } };
 };
 
 /** Regras de preço e subtotal de uma linha da comanda. Valores em centavos. */
@@ -19,6 +20,9 @@ export default class ItemPedido {
     }
     if (variantes.length === 3 && variantes.some((variante) => variante.nome.trim().toLocaleUpperCase("pt-BR") === "BROTO")) {
       throw new AppError(400, "BROTO_THREE_FLAVORS_NOT_ALLOWED", "Pizza broto pode ter no máximo dois sabores.");
+    }
+    if (variantes.length === 3 && variantes.some((variante) => excludesThreeFlavors(variante.produto))) {
+      throw new AppError(400, "PIZZA_THREE_FLAVORS_NOT_ALLOWED", "Um dos sabores escolhidos aceita no máximo dois sabores na pizza.");
     }
     if (new Set(variantes.map((variante) => variante.nome)).size !== 1) {
       throw new AppError(400, "PIZZA_FLAVOR_SIZE_MISMATCH", "Os sabores precisam ter o mesmo tamanho.");

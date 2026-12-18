@@ -449,3 +449,25 @@ test("borda mista exige duas bordas distintas e calcula a média no servidor", a
     prisma.$transaction = originalTransaction;
   }
 });
+
+test("CEP aceita hífen, espaços e formatação de celular com oito dígitos", () => {
+  const { consultarCepSchema } = require("../dist/src/schemas/enderecoSchema.js");
+  for (const cep of ["01310930", "01310-930", "01310‑930", " 01310 – 930 ", "0131-0930"]) {
+    assert.equal(consultarCepSchema.parse({ cep }).cep, "01310930");
+    const pedido = pedidoSchema.parse({ tipoEntrega: "RETIRADA", pagamento: "PIX", cep, itens: [{ varianteId: 1, quantidade: 1 }] });
+    assert.equal(pedido.cep, "01310930");
+  }
+  for (const cep of ["3273-649", "01310-93", "01310abc930"]) {
+    assert.equal(consultarCepSchema.safeParse({ cep }).success, false);
+  }
+});
+
+test("ingredientes especiais aceitam até dois sabores, enquanto figo aceita três", () => {
+  const variant = (nome, ingredientes = []) => ({ nome: "GRANDE", produto: { nome, ingredientes, categoria: { nome: "PIZZAS_SALGADAS" } } });
+  const normal = [variant("Muçarela"), variant("Calabresa"), variant("Figo")];
+  assert.doesNotThrow(() => ItemPedido.validarSabores(normal));
+  for (const product of [variant("Filé Mignon"), variant("Filé Mignon ao Creme"), variant("Camarão"), variant("Bacalhau"), variant("Alho Poró"), variant("Berinjela"), variant("Especial", ["filé mignon"])]) {
+    assert.doesNotThrow(() => ItemPedido.validarSabores([normal[0], product]));
+    assert.throws(() => ItemPedido.validarSabores([normal[0], product, normal[2]]), (error) => error.code === "PIZZA_THREE_FLAVORS_NOT_ALLOWED");
+  }
+});

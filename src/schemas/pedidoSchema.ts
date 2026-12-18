@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cepSchema } from "./enderecoSchema";
 
 const itemPedidoSchema = z.object({
   varianteId: z.number().int().positive().optional(),
@@ -25,7 +26,7 @@ const itemPedidoSchema = z.object({
 export const pedidoSchema = z
   .object({
     enderecoId: z.number().int().positive().optional(),
-    cep: z.string().trim().regex(/^\d{5}-?\d{3}$/).optional(),
+    cep: cepSchema.optional(),
     endereco: z.string().trim().min(2).max(200).optional(),
     numero: z.string().trim().max(30).optional(),
     complemento: z.string().trim().max(120).optional(),

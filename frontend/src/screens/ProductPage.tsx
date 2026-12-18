@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
-import { borderPrice, formatCategoryName, isPizza, money } from "../types";
+import { borderPrice, formatCategoryName, formatPizzaSize, isPizza, money } from "../types";
+import { excludesThreeFlavors } from "../../../shared/pizzaRules";
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -31,6 +32,7 @@ export default function ProductPage() {
 
   const selectedVariant = product.variantes.find((variant) => variant.id === variantId);
   const brotoSelected = selectedVariant?.nome.trim().toLocaleUpperCase("pt-BR") === "BROTO";
+  const restrictedBase = excludesThreeFlavors(product);
   const remainingFlavors = Math.max(0, flavorCount - flavorIds.length);
 
   function selectFlavorCount(count: 1 | 2 | 3) {
@@ -62,7 +64,7 @@ export default function ProductPage() {
       <h2>Selecione o tamanho</h2>
       <div className="choice-list">
         {product.variantes.map((variant) => <button className={`choice-row ${variantId === variant.id ? "selected" : ""}`} key={variant.id} type="button" onClick={() => { setVariantId(variant.id); setFlavorCount(1); setFlavorIds([]); }}>
-          <span>◈ &nbsp; {variant.nome}</span><strong>{money(variant.preco)}</strong>
+          <span>◈ &nbsp; {isPizza(product) ? formatPizzaSize(variant.nome) : variant.nome}</span><strong>{money(variant.preco)}</strong>
         </button>)}
       </div>
     </div>
@@ -70,22 +72,24 @@ export default function ProductPage() {
     {isPizza(product) && products.filter(isPizza).length >= 2 && <div className="section-block flavor-config">
       <div className="flavor-config-heading"><span className="flavor-step">01</span><div><h2>Quantos sabores?</h2><p>Monte sua pizza do seu jeito.</p></div></div>
       <div className="flavor-count-options" role="group" aria-label="Quantidade de sabores">
-        {([1, 2, 3] as const).map((count) => <button type="button" key={count} className={flavorCount === count ? "active" : ""} aria-pressed={flavorCount === count} disabled={count === 3 && brotoSelected} title={count === 3 && brotoSelected ? "Pizza broto comporta até dois sabores" : undefined} onClick={() => selectFlavorCount(count)}>
+        {([1, 2, 3] as const).map((count) => <button type="button" key={count} className={flavorCount === count ? "active" : ""} aria-pressed={flavorCount === count} disabled={count === 3 && (brotoSelected || restrictedBase)} onClick={() => selectFlavorCount(count)}>
           <strong>{count}</strong><span>{count === 1 ? "sabor" : "sabores"}</span>{count === 2 && <small>Mais escolhido</small>}
         </button>)}
       </div>
       {brotoSelected && <p className="broto-flavor-note">No tamanho broto, você pode escolher até dois sabores.</p>}
+      {!brotoSelected && restrictedBase && <p className="broto-flavor-note">Este sabor aceita até dois sabores na mesma pizza.</p>}
 
       {flavorCount > 1 && <div className="flavor-picker">
         <div className="flavor-picker-heading"><strong>{remainingFlavors ? `Escolha mais ${remainingFlavors} ${remainingFlavors === 1 ? "sabor" : "sabores"}` : "Sabores completos"}</strong><span>{flavorIds.length} de {flavorCount}</span></div>
-        {selectedVariant && <div className="flavor-base-selected"><span>Seu primeiro sabor</span><strong>{product.nome}</strong><small>{selectedVariant.nome} · {money(selectedVariant.preco)}</small></div>}
+        {selectedVariant && <div className="flavor-base-selected"><span>Seu primeiro sabor</span><strong>{product.nome}</strong><small>{formatPizzaSize(selectedVariant.nome)} · {money(selectedVariant.preco)}</small></div>}
         {products.filter((candidate) => isPizza(candidate) && candidate.id !== product.id).map((candidate) => {
           const variant = candidate.variantes.find((entry) => entry.nome === selectedVariant?.nome);
           if (!variant) return null;
           const checked = flavorIds.includes(variant.id);
+          const restricted = flavorCount === 3 && excludesThreeFlavors(candidate);
           return <label className={`flavor-option ${checked ? "selected" : ""}`} key={candidate.id}>
-            <input type="checkbox" checked={checked} disabled={!checked && flavorIds.length >= flavorCount} onChange={(event) => setFlavorIds((current) => event.target.checked ? [...current, variant.id] : current.filter((item) => item !== variant.id))} />
-            <span>{candidate.nome}</span><small>{money(variant.preco)}</small>
+            <input type="checkbox" checked={checked} disabled={restricted || (!checked && flavorIds.length >= flavorCount)} onChange={(event) => setFlavorIds((current) => event.target.checked ? [...current, variant.id] : current.filter((item) => item !== variant.id))} />
+            <span>{candidate.nome}</span><small>{restricted ? "Até 2 sabores" : money(variant.preco)}</small>
           </label>;
         })}
         <p className="helper-text"><span>{remainingFlavors === 0 ? "Pronto para adicionar." : `Selecione mais ${remainingFlavors} sabor${remainingFlavors === 1 ? "" : "es"}.`}</span> O valor final é a média dos preços escolhidos.</p>

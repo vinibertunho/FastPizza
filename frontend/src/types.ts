@@ -60,6 +60,13 @@ export const money = (cents: number) =>
 export const isPizza = (product: Product) =>
   product.categoria?.nome?.toLocaleUpperCase("pt-BR").startsWith("PIZZA");
 
+export function formatPizzaSize(name: string): string {
+  const normalized = name.trim().toLocaleUpperCase("pt-BR");
+  if (normalized === "GRANDE") return "Grande · 8 fatias";
+  if (normalized === "BROTO") return "Broto";
+  return name;
+}
+
 const categoryLabels: Record<string, string> = {
   PIZZAS_SALGADAS: "Pizza Salgada",
   PIZZA_SALGADA: "Pizza Salgada",

@@ -1,6 +1,6 @@
 import { useNavigate } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
-import { borderPrice, money } from "../types";
+import { borderPrice, formatPizzaSize, isPizza, money } from "../types";
 
 export default function CartPage() {
   const navigate = useNavigate();
@@ -21,7 +21,8 @@ export default function CartPage() {
         const secondary = borders.find((entry) => entry.id === item.secondaryBorderId);
         const edgePrice = borderPrice(borders, item.borderId, item.secondaryBorderId);
         const flavorNames = item.flavorIds?.map((id) => products.find((product) => product.variantes.some((variant) => variant.id === id))?.nome).filter(Boolean) ?? [];
-        const size = selectedVariants[0]?.nome ?? baseVariant?.nome;
+        const sizeName = selectedVariants[0]?.nome ?? baseVariant?.nome;
+        const size = sizeName && isPizza(item.product) ? formatPizzaSize(sizeName) : sizeName;
 
         return <article className="cart-item" key={item.key}>
           <div className="cart-item-info">

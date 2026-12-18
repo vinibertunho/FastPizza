@@ -4,6 +4,7 @@ import { useStore } from "../context/StoreContext";
 import Icon from "../components/Icon";
 import { request } from "../services/api";
 import { money, type Address, type CartItem } from "../types";
+import { formatCepInput } from "../lib/cep";
 
 type AddressForm = Omit<Address, "id" | "principal">;
 type CepResult = Pick<Address, "cep" | "logradouro" | "bairro" | "cidade" | "uf">;
@@ -20,14 +21,9 @@ const emptyAddress: AddressForm = {
 };
 
 function formatAddress(address: Address) {
-  return [address.logradouro, address.numero, address.complemento, address.bairro, `${address.cidade}/${address.uf}`, address.cep]
+  return [address.logradouro, address.numero, address.complemento, address.bairro, `${address.cidade}/${address.uf}`, formatCepInput(address.cep)]
     .filter(Boolean)
     .join(" · ");
-}
-
-function formatCepInput(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 8);
-  return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
 }
 
 function orderItems(cart: CartItem[]) {
@@ -234,7 +230,7 @@ export default function CheckoutPage() {
         {showAddressForm && <form className="checkout-address-form" onSubmit={saveAddress}>
           <div className="checkout-form-title"><h3>{addresses.length ? "Novo endereço" : "Cadastre seu endereço"}</h3>{addresses.length > 0 && <button className="text-link" type="button" onClick={() => { setShowAddressForm(false); setAddress(emptyAddress); setError(""); }}>Cancelar</button>}</div>
           <label>Apelido (opcional)<input value={address.apelido ?? ""} maxLength={60} placeholder="Casa, trabalho…" onChange={(event) => setAddress({ ...address, apelido: event.target.value })} /></label>
-          <label>CEP<input value={address.cep} inputMode="numeric" autoComplete="postal-code" maxLength={9} required placeholder="00000-000" aria-describedby="checkout-cep-hint" onChange={(event) => setAddress((current) => ({ ...current, cep: formatCepInput(event.target.value) }))} /><small className={`checkout-cep-hint ${cepLookupStatus}`} id="checkout-cep-hint" aria-live="polite">{cepLookupStatus === "loading" ? "Consultando CEP…" : cepLookupStatus === "error" ? "Não foi possível preencher automaticamente; complete o endereço manualmente." : ""}</small></label>
+          <label>CEP<input value={address.cep} inputMode="numeric" autoComplete="postal-code" required pattern="[0-9]{5}-[0-9]{3}" title="Informe um CEP com 8 dígitos." placeholder="00000-000" aria-describedby="checkout-cep-hint" onChange={(event) => setAddress((current) => ({ ...current, cep: formatCepInput(event.target.value) }))} /><small className={`checkout-cep-hint ${cepLookupStatus}`} id="checkout-cep-hint" aria-live="polite">{cepLookupStatus === "loading" ? "Consultando CEP…" : cepLookupStatus === "error" ? "Não foi possível preencher automaticamente; complete o endereço manualmente." : ""}</small></label>
           <label>Rua / Avenida<input value={address.logradouro} autoComplete="address-line1" required maxLength={200} onChange={(event) => setAddress({ ...address, logradouro: event.target.value })} /></label>
           <div className="checkout-fields-row"><label>Número<input value={address.numero} required maxLength={30} autoComplete="address-line2" onChange={(event) => setAddress({ ...address, numero: event.target.value })} /></label><label>Complemento (opcional)<input value={address.complemento ?? ""} maxLength={120} onChange={(event) => setAddress({ ...address, complemento: event.target.value })} /></label></div>
           <label>Bairro<input value={address.bairro} required maxLength={120} onChange={(event) => setAddress({ ...address, bairro: event.target.value })} /></label>

@@ -1,8 +1,11 @@
 import { z } from "zod";
 
-const cep = z.string().trim()
-  .regex(/^(?:\d{8}|\d{5}-\d{3})$/, "Informe o CEP no formato 00000000 ou 00000-000.")
-  .transform((value) => value.replace("-", ""));
+export const cepSchema = z.string().trim()
+  .regex(/^[0-9\s\p{Pd}]+$/u, "Informe um CEP com 8 dígitos.")
+  .transform((value) => value.replace(/[\s\p{Pd}]/gu, ""))
+  .pipe(z.string().regex(/^\d{8}$/, "Informe um CEP com 8 dígitos, com ou sem hífen."));
+
+const cep = cepSchema;
 
 export const consultarCepSchema = z.object({ cep });
 
