@@ -2,7 +2,7 @@ import app from "./app";
 import { spawn } from "node:child_process";
 import path from "node:path";
 
-// A migração não deve impedir a API de iniciar se a hospedagem falhar.
+// A verificação da estrutura não impede a API de iniciar.
 app.locals.bordaMistaStatus = "verificando";
 const migration = spawn(process.execPath, [path.resolve(process.cwd(), "scripts", "migrate-neon.cjs")], {
   stdio: "inherit",
