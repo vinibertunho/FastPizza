@@ -73,7 +73,7 @@ const categoryLabels: Record<string, string> = {
   PIZZAS_DOCES: "Pizza Doce",
   PIZZA_DOCE: "Pizza Doce",
   APERITIVOS: "Bebidas Alcoólicas",
-  REFRIGERANTES: "Bebidas Sem Álcool",
+  REFRIGERANTES: "Bebidas",
   DRINKS: "Drinks e Coquetéis",
   CERVEJAS: "Cervejas",
   CHOPP: "Chopp",
