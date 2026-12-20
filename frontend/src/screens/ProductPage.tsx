@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
-import { additionPrice, borderPrice, formatCategoryName, formatPizzaSize, isPizza, money, type AdditionSelection, type Product } from "../types";
+import { borderPrice, formatCategoryName, formatPizzaSize, isPizza, money, type AdditionSelection, type Product } from "../types";
+import PizzaAdditions from "../components/PizzaAdditions";
 import { excludesThreeFlavors } from "../../../shared/pizzaRules";
 
 export default function ProductPage({ initialProduct = null }: { initialProduct?: Product | null }) {
@@ -116,25 +117,7 @@ export default function ProductPage({ initialProduct = null }: { initialProduct?
       </div>}
     </div>}
 
-    {isPizza(product) && additions.length > 0 && <div className="section-block">
-      <details className="flavor-picker"><summary><strong>Adicionais na pizza</strong> · opcional</summary>
-        <p className="helper-text">Escolha meia pizza ou a pizza inteira para cada adicional.</p>
-        <div className="choice-list">{additions.map(addition => {
-          const selection = extras.find(e => e.adicionalId === addition.id);
-          return <label className="border-row" key={addition.id}><span>{addition.nome}</span>
-            <select value={selection?.cobertura ?? ""} onChange={event => {
-              const value = event.target.value as AdditionSelection["cobertura"] | "";
-              setExtras(current => [...current.filter(e => e.adicionalId !== addition.id), ...(value ? [{ adicionalId: addition.id, cobertura: value }] : [])]);
-            }}>
-              <option value="">Sem adicional</option>
-              <option value="MEIA">Meia · {money(addition.precoMeia)}</option>
-              <option value="INTEIRA">Inteira · {money(addition.precoInteira)}</option>
-            </select>
-          </label>;
-        })}</div>
-      </details>
-      {extras.length > 0 && <p className="helper-text">Adicionais por pizza: <strong>+ {money(additionPrice(additions, extras))}</strong></p>}
-    </div>}
+    {isPizza(product) && additions.length > 0 && <PizzaAdditions additions={additions} selections={extras} onChange={setExtras} />}
     <div className="section-block"><label className="field-label" htmlFor="product-note">Observações e personalizações</label><textarea id="product-note" value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} placeholder="Ex.: sem cebola, sem tomate…" /><small className="customization-hint">As instruções aparecem destacadas na comanda. Para adicionais pagos, use a seleção acima.</small></div>
     <button className="primary-button full-button" type="button" disabled={!variantId || (mixedBorder && (!borderId || !secondaryBorderId)) || (flavorCount > 1 && flavorIds.length !== flavorCount)} onClick={add}>Adicionar ao carrinho <span>→</span></button>
   </section>;

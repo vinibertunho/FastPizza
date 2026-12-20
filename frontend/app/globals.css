@@ -2,3 +2,4 @@
 @import "tailwindcss";
 @import "lenis/dist/lenis.css";
 @import "../src/index.css";
+@import "../src/components/pizza-additions.css";
