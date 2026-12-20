@@ -11,6 +11,7 @@ type CashOrderItem = {
   variante: { nome: string; produto: { nome: string } };
   borda: { nome: string } | null;
   bordaSecundaria?: { nome: string } | null;
+  adicionais?: { nome: string; cobertura: string; preco: number }[];
   sabores: { ordem: number; variante: { produto: { nome: string } } }[];
 };
 type CashOrder = {
@@ -192,7 +193,7 @@ export default function AdminCashClosePage() {
         <strong>{order.tipoEntrega === "DELIVERY" ? "ENDEREÇO DE ENTREGA" : "RETIRADA NO BALCÃO"}</strong>
         {order.tipoEntrega === "DELIVERY" && <span>{addressText(order)}</span>}
         <hr />
-        {order.itens.map((item, index) => <span key={`print-${order.id}-${index}`}><strong>{item.quantidade} × {orderItemTitle(item)} ({item.variante.nome})</strong> — {money(item.subtotal)}{item.sabores.length > 1 ? ` · SABORES: ${item.sabores.map((sabor) => sabor.variante.produto.nome.toLocaleUpperCase("pt-BR")).join(" / ")}` : ""}{item.borda ? ` · BORDA: ${item.borda.nome.toLocaleUpperCase("pt-BR")}${item.bordaSecundaria ? " / " + item.bordaSecundaria.nome.toLocaleUpperCase("pt-BR") : ""} +${money(item.precoBorda)} POR PIZZA (INCLUÍDA)` : ""}{item.observacao ? ` · ALTERAÇÕES: ${item.observacao.toLocaleUpperCase("pt-BR")}` : ""}</span>)}
+        {order.itens.map((item, index) => <span key={`print-${order.id}-${index}`}><strong>{item.quantidade} × {orderItemTitle(item)} ({item.variante.nome})</strong> — {money(item.subtotal)}{item.sabores.length > 1 ? ` · SABORES: ${item.sabores.map((sabor) => sabor.variante.produto.nome.toLocaleUpperCase("pt-BR")).join(" / ")}` : ""}{item.borda ? ` · BORDA: ${item.borda.nome.toLocaleUpperCase("pt-BR")}${item.bordaSecundaria ? " / " + item.bordaSecundaria.nome.toLocaleUpperCase("pt-BR") : ""} +${money(item.precoBorda)} POR PIZZA (INCLUÍDA)` : ""}{item.adicionais?.map((extra, i) => <strong key={i}> · ADICIONAL: {extra.nome} {extra.cobertura === "MEIA" ? "MEIA" : "INTEIRA"} +{money(extra.preco)} POR PIZZA</strong>)}{item.observacao ? ` · ALTERAÇÕES: ${item.observacao.toLocaleUpperCase("pt-BR")}` : ""}</span>)}
         {order.observacao && <strong>OBSERVAÇÃO DO PEDIDO: {order.observacao.toLocaleUpperCase("pt-BR")}</strong>}
         <span>Forma selecionada: {paymentLabels[order.pagamento] ?? order.pagamento}</span><strong>Total do pedido: {money(order.total)}</strong><hr />
       </section>)}

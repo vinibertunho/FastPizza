@@ -1,25 +1,18 @@
 import { FormaPagamento, Prisma, StatusPedido } from "@prisma/client";
 import prisma from "../database/prisma";
 import AppError from "../errors/AppError";
+import { incluirPedidoCompleto } from "./pedidoService";
 
 const statusIncluidos = [StatusPedido.CONFIRMADO, StatusPedido.ENTREGUE];
-const includePedido = {
-  cliente: { select: { nome: true, telefone: true } },
-  itens: {
-    include: {
-      variante: { include: { produto: true } },
-      borda: true,
-      bordaSecundaria: true,
-      sabores: { orderBy: { ordem: "asc" as const }, include: { variante: { include: { produto: true } } } },
-    },
-  },
-} as const;
+async function incluirCaixa() {
+  return { ...await incluirPedidoCompleto(), cliente: { select: { nome: true, telefone: true } } } as const;
+}
 
 class CaixaService {
   async listarPendentes() {
     const pedidos = await prisma.pedido.findMany({
       where: { fechamentoCaixaId: null, modoTeste: false, status: { in: statusIncluidos }, pagamento: { not: FormaPagamento.TESTE_SEM_PAGAMENTO } },
-      include: includePedido,
+      include: await incluirCaixa(),
       orderBy: { criadoEm: "asc" },
     });
     return {
@@ -46,7 +39,7 @@ class CaixaService {
       include: {
         fechadoPor: { select: { nome: true } },
         pedidos: {
-          include: includePedido,
+          include: await incluirCaixa(),
           orderBy: { criadoEm: "asc" },
         },
       },

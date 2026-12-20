@@ -1,10 +1,10 @@
 import { useNavigate } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
-import { borderPrice, formatPizzaSize, isPizza, money } from "../types";
+import { additionPrice, borderPrice, formatPizzaSize, isPizza, money } from "../types";
 
 export default function CartPage() {
   const navigate = useNavigate();
-  const { cart, products, borders, subtotal, updateQuantity, user } = useStore();
+  const { cart, products, borders, additions, subtotal, updateQuantity, user } = useStore();
 
   return <section className="content-section cart-page">
     <p className="eyebrow red">SEU PEDIDO</p>
@@ -20,6 +20,7 @@ export default function CartPage() {
         const border = borders.find((entry) => entry.id === item.borderId);
         const secondary = borders.find((entry) => entry.id === item.secondaryBorderId);
         const edgePrice = borderPrice(borders, item.borderId, item.secondaryBorderId);
+        const extrasPrice = additionPrice(additions, item.additions);
         const flavorNames = item.flavorIds?.map((id) => products.find((product) => product.variantes.some((variant) => variant.id === id))?.nome).filter(Boolean) ?? [];
         const sizeName = selectedVariants[0]?.nome ?? baseVariant?.nome;
         const size = sizeName && isPizza(item.product) ? formatPizzaSize(sizeName) : sizeName;
@@ -29,11 +30,13 @@ export default function CartPage() {
             <h2>{item.flavorIds?.length ? `Pizza com ${item.flavorIds.length} sabores` : item.product.nome}</h2>
             <p>{item.flavorIds?.length ? [size, flavorNames.join(" · ")].filter(Boolean).join(" · ") : size}</p>
             {border && <p>{secondary ? 'Borda mista' : 'Borda'}: {border.nome}{secondary && ` / ${secondary.nome}`} <strong>(+{money(edgePrice)} por pizza)</strong></p>}
+            {item.additions?.map(extra => <p key={extra.adicionalId}>Adicional: {additions.find(a => a.id === extra.adicionalId)?.nome ?? "Indisponível"} · {extra.cobertura === "MEIA" ? "Meia" : "Inteira"}</p>)}
             {item.note && <p>Obs.: {item.note}</p>}
             <div className="cart-item-bottom">
               <div className="cart-price-breakdown">
                 {border && <small>{money(base * item.quantity)} pizza + {money(edgePrice * item.quantity)} borda</small>}
-                <strong>{money((base + edgePrice) * item.quantity)}</strong>
+                {extrasPrice > 0 && <small>+ {money(extrasPrice * item.quantity)} adicionais</small>}
+                <strong>{money((base + edgePrice + extrasPrice) * item.quantity)}</strong>
                 <small>Total do item{border ? " com borda" : ""}</small>
               </div>
               <div className="quantity-control"><button onClick={() => updateQuantity(item.key, -1)} aria-label="Diminuir quantidade">−</button><span>{item.quantity}</span><button onClick={() => updateQuantity(item.key, 1)} aria-label="Aumentar quantidade">+</button></div>

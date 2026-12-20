@@ -450,6 +450,38 @@ test("borda mista exige duas bordas distintas e calcula a média no servidor", a
   }
 });
 
+test("adicionais usam preços do banco por cobertura e quantidade", async () => {
+  const pedido = (adicionais) => ({
+    tipoEntrega: "RETIRADA", pagamento: "PIX",
+    itens: [{ varianteId: 1, quantidade: 2, adicionais }],
+  });
+  assert.equal(pedidoSchema.safeParse(pedido([{ adicionalId: 2, cobertura: "MEIA", preco: 1 }])).success, false);
+  assert.equal(pedidoSchema.safeParse(pedido([{ adicionalId: 2, cobertura: "MEIA" }, { adicionalId: 2, cobertura: "INTEIRA" }])).success, false);
+  const service = require("../dist/src/services/pedidoService.js").default;
+  const originalCustomer = prisma.cliente.findUnique;
+  const originalTransaction = prisma.$transaction;
+  let saved;
+  let categoria = "PIZZAS_SALGADAS";
+  prisma.cliente.findUnique = async () => ({ id: 1 });
+  prisma.$transaction = async callback => callback({
+    variante: { findMany: async () => [{ id: 1, preco: 5000, produto: { nome: "Pizza", categoria: { nome: categoria } } }] },
+    borda: { findMany: async () => [] },
+    adicional: { findMany: async () => [{ id: 2, nome: "Catupiry", precoMeia: 1000, precoInteira: 2000 }] },
+    pedido: { create: async ({ data }) => { saved = data; return data; } },
+  });
+  try {
+    const data = pedidoSchema.parse(pedido([{ adicionalId: 2, cobertura: "MEIA" }]));
+    await service.criar(1, data);
+    assert.equal(saved.total, 12000);
+    assert.equal(saved.itens.create[0].adicionais.create[0].preco, 1000);
+    categoria = "REFRIGERANTES";
+    await assert.rejects(() => service.criar(1, data), error => error.code === "INVALID_ADDITION");
+  } finally {
+    prisma.cliente.findUnique = originalCustomer;
+    prisma.$transaction = originalTransaction;
+  }
+});
+
 test("CEP aceita hífen, espaços e formatação de celular com oito dígitos", () => {
   const { consultarCepSchema } = require("../dist/src/schemas/enderecoSchema.js");
   for (const cep of ["01310930", "01310-930", "01310‑930", " 01310 – 930 ", "0131-0930"]) {

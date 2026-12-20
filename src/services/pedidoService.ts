@@ -6,6 +6,7 @@ import { atualizarStatusSchema, pedidoSchema } from "../schemas/pedidoSchema";
 import Endereco from "../models/Endereco";
 import ItemPedido from "../models/ItemPedido";
 import { permitidoNoCardapioOnline } from "../utils/cardapioOnline";
+import { adicionaisDisponiveis } from "./adicionalSchemaService";
 
 type PedidoInput = z.infer<typeof pedidoSchema>;
 type StatusInput = z.infer<typeof atualizarStatusSchema>["status"];
@@ -19,6 +20,11 @@ const includePedido = {
     },
   },
 } as const;
+export async function incluirPedidoCompleto() {
+  return { itens: { include: { ...includePedido.itens.include,
+    ...((await adicionaisDisponiveis()) ? { adicionais: true as const } : {}),
+  } } } as const;
+}
 
 function taxaEntrega(): number {
   const valor = process.env.DELIVERY_FEE_CENTS;
@@ -76,6 +82,11 @@ class PedidoService {
       const borderIds = [...new Set(dados.itens.flatMap((item) => [item.bordaId, item.bordaSecundariaId].filter((id): id is number => id !== undefined)))];
       const borders = await tx.borda.findMany({ where: { id: { in: borderIds }, disponivel: true } });
       const borderById = new Map(borders.map((border) => [border.id, border]));
+      const additionalIds = [...new Set(dados.itens.flatMap(item => item.adicionais?.map(a => a.adicionalId) ?? []))];
+      const adicionais = additionalIds.length ? await tx.adicional.findMany({
+        where: { id: { in: additionalIds }, disponivel: true },
+      }) : [];
+      const additionalById = new Map(adicionais.map(a => [a.id, a]));
 
       let subtotal = 0;
       const itens = dados.itens.map((item) => {
@@ -96,12 +107,21 @@ class PedidoService {
         if (borderSecondary && !varianteBase.produto.categoria.nome.toLocaleUpperCase("pt-BR").startsWith("PIZZA")) {
           throw new AppError(400, "INVALID_BORDER", "Borda mista está disponível apenas para pizzas.");
         }
+        if (item.adicionais?.length && !varianteBase.produto.categoria.nome.toLocaleUpperCase("pt-BR").startsWith("PIZZA")) {
+          throw new AppError(400, "INVALID_ADDITION", "Adicionais estão disponíveis apenas para pizzas.");
+        }
+        const adicionaisLinha = (item.adicionais ?? []).map(selecao => {
+          const adicional = additionalById.get(selecao.adicionalId);
+          if (!adicional) throw new AppError(400, "INVALID_ADDITION", "Um adicional não existe ou está indisponível.");
+          return { adicionalId: adicional.id, nome: adicional.nome, cobertura: selecao.cobertura,
+            preco: selecao.cobertura === "MEIA" ? adicional.precoMeia : adicional.precoInteira };
+        });
         const precoUnitario = temMultiplosSabores
           ? ItemPedido.calcularPrecoMedioSabores(variantesValidas.map((variante) => variante.preco))
           : varianteBase.preco;
         const precoBorda = border && borderSecondary ? Math.round((border.preco + borderSecondary.preco) / 2) : border?.preco ?? 0;
         const linhaComanda = new ItemPedido(item.quantidade, precoUnitario, precoBorda);
-        const itemSubtotal = linhaComanda.subtotal;
+        const itemSubtotal = linhaComanda.subtotal + adicionaisLinha.reduce((total, a) => total + a.preco, 0) * item.quantidade;
         subtotal += itemSubtotal;
         return {
           varianteId: varianteBase.id,
@@ -112,6 +132,7 @@ class PedidoService {
           precoBorda,
           subtotal: itemSubtotal,
           observacao: item.observacao ?? null,
+          ...(adicionaisLinha.length ? { adicionais: { create: adicionaisLinha } } : {}),
           ...(temMultiplosSabores ? { sabores: { create: variantesValidas.map((variante, ordem) => ({ varianteId: variante.id, ordem: ordem + 1 })) } } : {}),
         };
       });
@@ -135,17 +156,17 @@ class PedidoService {
           total: subtotal + fee,
           itens: { create: itens },
         },
-        include: includePedido,
+        include: additionalIds.length ? { itens: { include: { ...includePedido.itens.include, adicionais: true } } } : includePedido,
       });
     });
   }
 
-  listarDoCliente(usuarioId: number) {
-    return prisma.pedido.findMany({ where: { cliente: { usuarioId } }, include: includePedido, orderBy: { criadoEm: "desc" } });
+  async listarDoCliente(usuarioId: number) {
+    return prisma.pedido.findMany({ where: { cliente: { usuarioId } }, include: await incluirPedidoCompleto(), orderBy: { criadoEm: "desc" } });
   }
 
-  listarTodos() {
-    return prisma.pedido.findMany({ include: { ...includePedido, cliente: { select: { id: true, nome: true, telefone: true } } }, orderBy: { criadoEm: "desc" } });
+  async listarTodos() {
+    return prisma.pedido.findMany({ include: { ...await incluirPedidoCompleto(), cliente: { select: { id: true, nome: true, telefone: true } } }, orderBy: { criadoEm: "desc" } });
   }
 
   async atualizarStatus(id: number, status: StatusInput, perfil: string) {
@@ -179,7 +200,7 @@ class PedidoService {
     if (atualizado.count === 0) {
       throw new AppError(409, "INVALID_ORDER_TRANSITION", "O pedido mudou de status; atualize os dados e tente novamente.");
     }
-    return prisma.pedido.findUniqueOrThrow({ where: { id }, include: includePedido });
+    return prisma.pedido.findUniqueOrThrow({ where: { id }, include: await incluirPedidoCompleto() });
   }
 }
 export default new PedidoService();

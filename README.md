@@ -106,6 +106,7 @@ O catálogo tem entidades de domínio em `src/models/Produto.ts` e `src/models/U
 | POST, PUT, DELETE | `/api/produtos` e `/api/produtos/:id` | SUPER_ADMIN, GERENTE |
 | GET, POST, PUT, DELETE | `/api/categorias` | Leitura pública; escrita SUPER_ADMIN, GERENTE |
 | GET, POST, PUT, DELETE | `/api/bordas` | Leitura pública; escrita SUPER_ADMIN, GERENTE |
+| GET | `/api/adicionais` | Público; lista adicionais disponíveis e preços de meia e inteira em centavos |
 | POST | `/api/usuarios/cadastro` | Público; sempre cria CLIENTE e seu perfil de cliente |
 | POST | `/api/usuarios/login` | Público, com limite local de tentativas |
 | GET | `/api/usuarios/me` | Autenticado |
@@ -133,7 +134,7 @@ Rotas protegidas usam `Authorization: Bearer <token>`. As respostas seguem o env
 - Pedidos calculam os valores no servidor a partir de variantes e bordas disponíveis no banco. O total enviado pelo cliente é ignorado. Cada linha aceita uma variante normal ou três sabores distintos de pizza do mesmo tamanho; nesse caso, cobra a média dos três preços arredondada ao centavo e soma a borda uma vez. A comanda devolve sabores, borda e observação da linha. Bebidas cadastradas no catálogo entram como outras linhas do mesmo pedido.
 - Delivery exige `DELIVERY_FEE_CENTS`. Formas de pagamento são registradas; não há integração de cobrança.
 - Endereços salvos aceitam múltiplos registros por cliente e usam o ViaCEP para autopreencher dados pelo CEP. O cliente informa número e complemento; o endereço escolhido é copiado para o pedido para preservar o histórico. Cálculo de taxas por região e regras de rodízio dependem de definições da pizzaria.
-- Pizza meio a meio e adicionais pagos ainda não foram implementados.
+- Pizzas podem receber adicionais pagos por meia ou inteira. A migração `20261220120000_add_adicionais` cadastra os valores da tabela fornecida. O pedido envia apenas o ID e a cobertura; o servidor calcula o preço e registra o valor na comanda. Observações livres não geram cobrança.
 - A limitação de login usa memória do processo. Em produção com mais de uma instância, deve ser movida para armazenamento compartilhado.
 - `npm audit` aponta quatro alertas altos em dependências transitivas do Prisma 6.19.3; a correção automática exige migrar para Prisma 7, então não foi aplicada sem uma revisão de compatibilidade.
 - Ainda não há interface React, relatórios administrativos completos ou deploy. A API já tem um endpoint inicial de resumo administrativo, sem painel visual.

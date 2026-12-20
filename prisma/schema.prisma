@@ -153,6 +153,35 @@ model ItemPedido {
   subtotal      Int
   observacao    String?
   sabores       ItemPedidoSabor[]
+  adicionais    ItemPedidoAdicional[]
+}
+
+model Adicional {
+  id              Int @id @default(autoincrement())
+  nome            String @unique
+  precoMeia       Int
+  precoInteira    Int
+  disponivel      Boolean @default(true)
+  itens           ItemPedidoAdicional[]
+}
+
+model ItemPedidoAdicional {
+  id             Int @id @default(autoincrement())
+  itemPedidoId   Int
+  itemPedido     ItemPedido @relation(fields: [itemPedidoId], references: [id], onDelete: Cascade)
+  adicionalId   Int
+  adicional      Adicional @relation(fields: [adicionalId], references: [id], onDelete: Restrict)
+  nome          String
+  cobertura     CoberturaAdicional
+  preco         Int
+
+  @@unique([itemPedidoId, adicionalId])
+  @@index([adicionalId])
+}
+
+enum CoberturaAdicional {
+  MEIA
+  INTEIRA
 }
 
 model ItemPedidoSabor {

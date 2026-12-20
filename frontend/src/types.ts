@@ -13,6 +13,13 @@ export type Product = {
   variantes: Variant[];
 };
 export type Border = { id: number; nome: string; preco: number };
+export type Addition = { id: number; nome: string; precoMeia: number; precoInteira: number };
+export type AdditionSelection = { adicionalId: number; cobertura: "MEIA" | "INTEIRA" };
+export const additionPrice = (additions: Addition[], selections: AdditionSelection[] = []) =>
+  selections.reduce((total, selection) => {
+    const addition = additions.find(a => a.id === selection.adicionalId);
+    return total + (addition ? selection.cobertura === "MEIA" ? addition.precoMeia : addition.precoInteira : 0);
+  }, 0);
 export const borderPrice = (borders: Border[], first?: number | null, second?: number | null) => {
   const a = borders.find((border) => border.id === first)?.preco ?? 0;
   const b = borders.find((border) => border.id === second)?.preco;
@@ -38,6 +45,7 @@ export type CartItem = {
   flavorIds?: number[];
   borderId?: number;
   secondaryBorderId?: number;
+  additions?: AdditionSelection[];
   quantity: number;
   note: string;
 };

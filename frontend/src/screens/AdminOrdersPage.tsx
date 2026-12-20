@@ -13,6 +13,7 @@ type OrderItem = {
   variante: { nome: string; produto: { nome: string } };
   borda: { nome: string } | null;
   bordaSecundaria?: { nome: string } | null;
+  adicionais?: { nome: string; cobertura: string; preco: number }[];
   sabores: Flavor[];
 };
 type AdminOrder = {
@@ -160,6 +161,7 @@ export default function AdminOrdersPage() {
               <strong>{item.quantidade} × {title} <small>({item.variante.nome})</small></strong>
               <span>{money(item.subtotal)} {item.borda && <small>(inclui borda)</small>}</span>
               {item.borda && <small className="admin-order-detail">Borda: {item.borda.nome}{item.bordaSecundaria && ` / ${item.bordaSecundaria.nome}`} · +{money(item.precoBorda)} por pizza · já incluída no valor do item</small>}
+              {item.adicionais?.map((extra, i) => <strong className="admin-order-customization" key={i}>ADICIONAL: {extra.nome} · {extra.cobertura === "MEIA" ? "Meia" : "Inteira"} · +{money(extra.preco)} por pizza</strong>)}
               {item.observacao && <strong className="admin-order-customization">PERSONALIZAÇÃO: {customizationText(item.observacao)}{/\b(adicional|extra)\b/i.test(item.observacao) ? " · ADICIONAL: VALOR A CONFIRMAR (NÃO INCLUSO NO TOTAL)" : ""}</strong>}
             </div>;
           })}</div>
@@ -173,7 +175,7 @@ export default function AdminOrdersPage() {
           </div>
         </article>)}
       </div>}
-      <aside className="flavor-admin-note"><strong>Comanda interna</strong><p>As personalizações ficam destacadas. Adicionais ainda aparecem como valor a confirmar e não alteram o total até a pizzaria definir seus preços.</p></aside>
+      <aside className="flavor-admin-note"><strong>Comanda interna</strong><p>Adicionais selecionados no cardápio já estão incluídos no total. Solicitações escritas nas observações dependem de confirmação.</p></aside>
       <footer className="admin-dashboard-footer"><span>Fast Pizza · Comandas de pedidos</span><Link to={session.usuario.perfil === "ATENDENTE" ? "/admin/pedidos" : "/admin/painel"}>Voltar ao painel</Link></footer>
     </section>
 
@@ -191,6 +193,7 @@ export default function AdminOrdersPage() {
         <strong>{item.quantidade} × {item.sabores.length > 1 ? "PIZZA DE " : ""}{item.variante.produto.nome.toLocaleUpperCase("pt-BR")} ({item.variante.nome})</strong>
         {item.sabores.length > 1 && <span>SABORES: {item.sabores.map((flavor) => flavor.variante.produto.nome.toLocaleUpperCase("pt-BR")).join(" / ")}</span>}
         {item.borda && <span>BORDA: {item.borda.nome.toLocaleUpperCase("pt-BR")}{item.bordaSecundaria && ` / ${item.bordaSecundaria.nome.toLocaleUpperCase("pt-BR")}`} · +{money(item.precoBorda)} POR PIZZA · INCLUÍDA NO TOTAL DO ITEM</span>}
+        {item.adicionais?.map((extra, i) => <strong className="receipt-customization" key={i}>ADICIONAL: {extra.nome.toLocaleUpperCase("pt-BR")} · {extra.cobertura === "MEIA" ? "MEIA" : "INTEIRA"} · +{money(extra.preco)} POR PIZZA</strong>)}
         <span>VALOR DO ITEM (PIZZA{item.borda ? " + BORDA" : ""}): {money(item.subtotal)}</span>
         {item.observacao && <strong className="receipt-customization">ALTERAÇÕES: {customizationText(item.observacao)}{/\b(adicional|extra)\b/i.test(item.observacao) ? " · ADICIONAL: VALOR A CONFIRMAR (NÃO INCLUSO NO TOTAL)" : ""}</strong>}
       </section>)}

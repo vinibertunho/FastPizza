@@ -6,9 +6,16 @@ const itemPedidoSchema = z.object({
   saboresVarianteIds: z.array(z.number().int().positive()).min(2).max(3).optional(),
   bordaId: z.number().int().positive().optional(),
   bordaSecundariaId: z.number().int().positive().optional(),
+  adicionais: z.array(z.object({
+    adicionalId: z.number().int().positive(),
+    cobertura: z.enum(["MEIA", "INTEIRA"]),
+  }).strict()).max(18).optional(),
   quantidade: z.number().int().min(1).max(50),
   observacao: z.string().trim().max(300).optional(),
 }).strict().superRefine((item, ctx) => {
+  if (item.adicionais && new Set(item.adicionais.map(a => a.adicionalId)).size !== item.adicionais.length) {
+    ctx.addIssue({ code: "custom", path: ["adicionais"], message: "Escolha cada adicional uma única vez por pizza." });
+  }
   if (item.bordaSecundariaId !== undefined && (item.bordaId === undefined || item.bordaId === item.bordaSecundariaId)) {
     ctx.addIssue({ code: "custom", path: ["bordaSecundariaId"], message: "Escolha duas bordas diferentes para a borda mista." });
   }
