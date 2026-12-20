@@ -1,11 +1,16 @@
+"use client";
+
 import { useNavigate } from "../lib/navigation";
 import ProductCard from "../components/ProductCard";
 import { useStore } from "../context/StoreContext";
 import Icon from "../components/Icon";
-import { formatCategoryName, sortCategoriesForDisplay } from "../types";
+import { formatCategoryName, sortCategoriesForDisplay, type Product } from "../types";
 
-export default function HomePage() {
-  const { products, categories, loading } = useStore();
+export default function HomePage({ initialProducts = [] }: { initialProducts?: Product[] }) {
+  const { products: loadedProducts, categories: loadedCategories, loading: catalogLoading } = useStore();
+  const products = loadedProducts.length ? loadedProducts : initialProducts;
+  const loading = catalogLoading && products.length === 0;
+  const categories = loadedCategories.length ? loadedCategories : [...new Map(products.map(item => [item.categoria.id, item.categoria])).values()];
   const navigate = useNavigate();
   const orderedCategories = sortCategoriesForDisplay(categories);
   const categoryIcons = ["pizza", "sparkles", "bag", "clock", "book"] as const;

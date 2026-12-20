@@ -1,13 +1,16 @@
+"use client";
+
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
-import { additionPrice, borderPrice, formatCategoryName, formatPizzaSize, isPizza, money, type AdditionSelection } from "../types";
+import { additionPrice, borderPrice, formatCategoryName, formatPizzaSize, isPizza, money, type AdditionSelection, type Product } from "../types";
 import { excludesThreeFlavors } from "../../../shared/pizzaRules";
 
-export default function ProductPage() {
+export default function ProductPage({ initialProduct = null }: { initialProduct?: Product | null }) {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { products, borders, additions, loading, addProduct, addMultiFlavorPizza, setError } = useStore();
+  const { products: loadedProducts, borders, additions, loading, catalogError, reloadCatalog, addProduct, addMultiFlavorPizza, setError } = useStore();
+  const products = loadedProducts.length ? loadedProducts : initialProduct ? [initialProduct] : [];
   const product = products.find((item) => item.id === Number(id));
   const [variantId, setVariantId] = useState<number | null>(product?.variantes[0]?.id ?? null);
   const [borderId, setBorderId] = useState<number | null>(null);
@@ -30,6 +33,7 @@ export default function ProductPage() {
   }, [product?.id]);
 
   if (loading && !product) return <div className="loading">Carregando produto…</div>;
+  if (!product && catalogError) return <div className="empty-state" role="alert"><strong>Não foi possível carregar o produto</strong><p>{catalogError}</p><button className="primary-button" onClick={() => void reloadCatalog()}>Tentar novamente</button></div>;
   if (!product) return <div className="empty-state"><strong>Produto não encontrado</strong><button className="primary-button" onClick={() => navigate("/cardapio")}>Voltar ao cardápio</button></div>;
 
   const selectedVariant = product.variantes.find((variant) => variant.id === variantId);

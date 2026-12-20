@@ -1,3 +1,6 @@
-"use client";
+import HomePage from "@/src/screens/HomePage";
+import { publicProducts } from "@/src/lib/publicCatalog";
 
-export { default } from "@/src/screens/HomePage";
+export default async function Page() {
+  return <HomePage initialProducts={await publicProducts()} />;
+}

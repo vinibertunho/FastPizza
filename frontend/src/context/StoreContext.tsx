@@ -24,6 +24,7 @@ type StoreContextValue = {
   products: Product[]; categories: Category[]; borders: Border[]; additions: Addition[]; cart: CartItem[];
   user: User | null; orders: Order[]; rodizio: Rodizio | null; loading: boolean;
   error: string; notice: string; setError: (value: string) => void; setNotice: (value: string) => void;
+  catalogError: string; reloadCatalog: () => Promise<void>;
   login: (email: string, senha: string) => Promise<void>;
   register: (data: { nome: string; email: string; telefone: string; senha: string }) => Promise<void>;
   logout: () => void; loadOrders: () => Promise<void>; loadRodizio: () => Promise<void>;
@@ -46,17 +47,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [rodizio, setRodizio] = useState<Rodizio | null>(null);
   const [loading, setLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([request<Product[]>("/produtos"), request<Category[]>("/categorias"), request<Border[]>("/bordas"), request<Addition[]>("/adicionais")])
-      .then(([items, groups, edges, extras]) => { if (active) { setProducts(items); setCategories(groups); setBorders(edges); setAdditions(extras); } })
-      .catch((e: Error) => { if (active) setError(e.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+  const reloadCatalog = useCallback(async () => {
+    setLoading(true);
+    setCatalogError("");
+    try {
+      const items = await request<Product[]>("/produtos");
+      if (!Array.isArray(items)) throw new Error("A API retornou um cardápio inválido.");
+      setProducts(items);
+      // As categorias já acompanham os produtos e podem ser exibidas imediatamente.
+      setCategories([...new Map(items.map(item => [item.categoria.id, item.categoria])).values()]);
+    } catch (cause) {
+      setCatalogError(cause instanceof Error ? cause.message : "Não foi possível carregar o cardápio.");
+    } finally {
+      setLoading(false);
+    }
+    void request<Border[]>("/bordas").then(data => setBorders(Array.isArray(data) ? data : [])).catch(() => setBorders([]));
+    void request<Addition[]>("/adicionais").then(data => setAdditions(Array.isArray(data) ? data : [])).catch(() => setAdditions([]));
   }, []);
+
+  useEffect(() => { void reloadCatalog(); }, [reloadCatalog]);
 
   useEffect(() => { localStorage.setItem("fastpizza-cart", JSON.stringify(cart)); }, [cart]);
 
@@ -141,7 +154,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, 0), [cart, products, borders, additions]);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
 
-  return <StoreContext.Provider value={{ products, categories, borders, additions, cart, user, orders, rodizio, loading, error, notice, setError, setNotice, login, register, logout, loadOrders, loadRodizio, clearCart, addProduct, addMultiFlavorPizza, updateQuantity, subtotal, cartCount }}>{children}</StoreContext.Provider>;
+  return <StoreContext.Provider value={{ products, categories, borders, additions, cart, user, orders, rodizio, loading, catalogError, reloadCatalog, error, notice, setError, setNotice, login, register, logout, loadOrders, loadRodizio, clearCart, addProduct, addMultiFlavorPizza, updateQuantity, subtotal, cartCount }}>{children}</StoreContext.Provider>;
 }
 
 export function useStore() {
