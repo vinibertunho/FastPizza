@@ -1,0 +1,67 @@
+.whatsapp-support {
+  position: fixed;
+  z-index: 19;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  color: #263a30;
+}
+.support-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 10px 18px;
+  border: 1px solid #158447;
+  border-radius: 30px;
+  background: #18864c;
+  color: white;
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(15, 91, 48, .25);
+  cursor: pointer;
+}
+.support-trigger svg { width: 27px; height: 27px; }
+.support-trigger:hover { background: #116d3b; }
+.support-panel {
+  width: min(340px, calc(100vw - 32px));
+  max-height: min(480px, calc(100dvh - 130px));
+  overflow: auto;
+  border: 1px solid #d5e3d6;
+  border-radius: 20px;
+  background: #fffdf8;
+  box-shadow: 0 16px 46px rgba(26, 52, 34, .2);
+}
+.support-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 17px;
+  background: linear-gradient(120deg, #19583b, #267b49);
+  color: white;
+}
+.support-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.16); }
+.support-avatar svg { width: 25px; height: 25px; }
+.support-panel-header strong, .support-panel-header small { display: block; }
+.support-panel-header strong { font-size: 17px; }
+.support-panel-header small { margin-top: 2px; color: #e0f2e5; font-size: 12px; }
+.support-close { margin-left: auto; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: white; cursor: pointer; }
+.support-close svg { width: 19px; height: 19px; }
+.support-panel-body { padding: 18px; }
+.support-panel-body p { margin: 0 0 5px; font-weight: 800; font-size: 16px; }
+.support-panel-body small { color: #625e54; font-size: 13px; line-height: 1.5; }
+.support-topics { display: grid; gap: 7px; margin-top: 15px; }
+.support-topics a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 12px; border: 1px solid #dce6d9; border-radius: 11px; background: #f2f6ee; color: #28543a; text-decoration: none; font-size: 13px; font-weight: 700; }
+.support-topics a:hover { background: #e3efdf; }
+.support-topics svg { width: 16px; height: 16px; }
+.support-trigger:focus-visible, .support-close:focus-visible, .support-topics a:focus-visible { outline: 2px solid #e8a844; outline-offset: 3px; }
+@media (max-width: 767px) {
+  .whatsapp-support { right: max(14px, env(safe-area-inset-right)); bottom: calc(86px + env(safe-area-inset-bottom)); gap: 8px; }
+  .support-trigger { min-height: 46px; padding: 8px 13px; font-size: 13px; }
+  .support-trigger svg { width: 24px; height: 24px; }
+  .support-panel { max-height: calc(100dvh - 170px - env(safe-area-inset-bottom)); }
+}

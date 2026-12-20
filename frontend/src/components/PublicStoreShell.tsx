@@ -6,6 +6,7 @@ import BottomNavigation from "./BottomNavigation";
 import FeedbackMessage from "./FeedbackMessage";
 import Footer from "./Footer";
 import Header from "./Header";
+import WhatsAppSupport from "./WhatsAppSupport";
 
 export default function PublicStoreShell({ children }: { children: ReactNode }) {
   const { error, notice, setError, setNotice } = useStore();
@@ -17,5 +18,6 @@ export default function PublicStoreShell({ children }: { children: ReactNode }) 
     </main>
     <Footer />
     <BottomNavigation />
+    <WhatsAppSupport />
   </div>;
 }
