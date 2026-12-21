@@ -77,7 +77,7 @@ model Endereco {
   clienteId   Int
   cliente     Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
   apelido     String?
-  cep         String
+  cep         String?
   logradouro  String
   numero      String
   complemento String?

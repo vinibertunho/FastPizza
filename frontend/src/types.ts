@@ -29,7 +29,7 @@ export type User = { id: number; nome: string; email: string; perfil: string };
 export type Address = {
   id: number;
   apelido: string | null;
-  cep: string;
+  cep: string | null;
   logradouro: string;
   numero: string;
   complemento: string | null;

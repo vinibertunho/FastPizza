@@ -390,6 +390,11 @@ test("address schema normalizes CEP and UF", () => {
   assert.equal(dados.cep, "01001000");
   assert.equal(dados.uf, "SP");
   assert.equal(atualizarEnderecoSchema.safeParse({}).success, false);
+  const semCep = { logradouro: "Rua das Flores", numero: "12", bairro: "Centro", cidade: "Campinas", uf: "sp" };
+  assert.equal(criarEnderecoSchema.parse(semCep).cep, undefined);
+  assert.equal(criarEnderecoSchema.parse({ ...semCep, cep: null }).cep, null);
+  assert.equal(atualizarEnderecoSchema.parse({ cep: "" }).cep, null);
+  assert.equal(criarEnderecoSchema.safeParse({ ...semCep, cep: "123" }).success, false);
 });
 
 test("ViaCEP client handles a documented response and a missing CEP using local HTTP simulation", async () => {

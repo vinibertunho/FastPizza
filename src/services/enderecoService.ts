@@ -43,7 +43,7 @@ class EnderecoService {
         data: {
           clienteId,
           apelido: dados.apelido ?? null,
-          cep: dados.cep,
+          cep: dados.cep ?? null,
           logradouro: dados.logradouro,
           numero: dados.numero,
           complemento: dados.complemento ?? null,

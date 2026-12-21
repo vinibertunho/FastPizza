@@ -1,0 +1,1 @@
+ALTER TABLE "Endereco" ALTER COLUMN "cep" DROP NOT NULL;

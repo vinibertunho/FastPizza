@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
 import Icon from "../components/Icon";
 import { request } from "../services/api";
 import { money, type Address, type CartItem } from "../types";
 import { formatCepInput } from "../lib/cep";
+import CepInput from "../components/CepInput";
 
-type AddressForm = Omit<Address, "id" | "principal">;
-type CepResult = Pick<Address, "cep" | "logradouro" | "bairro" | "cidade" | "uf">;
+type AddressForm = Omit<Address, "id" | "principal" | "cep"> & { cep: string };
+type CepResult = Pick<Address, "logradouro" | "bairro" | "cidade" | "uf"> & { cep: string };
 
 const emptyAddress: AddressForm = {
   apelido: "",
@@ -21,7 +22,7 @@ const emptyAddress: AddressForm = {
 };
 
 function formatAddress(address: Address) {
-  return [address.logradouro, address.numero, address.complemento, address.bairro, `${address.cidade}/${address.uf}`, formatCepInput(address.cep)]
+  return [address.logradouro, address.numero, address.complemento, address.bairro, `${address.cidade}/${address.uf}`, formatCepInput(address.cep ?? "")]
     .filter(Boolean)
     .join(" · ");
 }
@@ -53,6 +54,8 @@ export default function CheckoutPage() {
   const [address, setAddress] = useState<AddressForm>(emptyAddress);
   const [loadingAddresses, setLoadingAddresses] = useState(true);
   const [cepLookupStatus, setCepLookupStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [semCep, setSemCep] = useState(false);
+  const [cepAttempt, setCepAttempt] = useState(0);
   const [savingAddress, setSavingAddress] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [payment, setPayment] = useState<"CREDITO" | "DEBITO" | "DINHEIRO" | "VALE_REFEICAO">("DINHEIRO");
@@ -60,7 +63,7 @@ export default function CheckoutPage() {
   const [cashAmount, setCashAmount] = useState("");
   const [quote, setQuote] = useState<{ subtotal: number; taxaEntrega: number; total: number } | null>(null);
   const [error, setError] = useState("");
-  const lastLookedUpCep = useRef("");
+  const normalizedCep = semCep ? "" : address.cep.replace(/\D/g, "");
 
   useEffect(() => {
     let active = true;
@@ -92,20 +95,18 @@ export default function CheckoutPage() {
   }, [step, selectedAddress, cart]);
 
   useEffect(() => {
-    const cep = address.cep.replace(/\D/g, "");
+    const cep = normalizedCep;
     if (cep.length !== 8) {
-      lastLookedUpCep.current = "";
       setCepLookupStatus("idle");
       return;
     }
-    if (lastLookedUpCep.current === cep) return;
 
     let active = true;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      lastLookedUpCep.current = cep;
       setCepLookupStatus("loading");
       setError("");
-      void request<CepResult>(`/enderecos/cep/${cep}`)
+      void request<CepResult>(`/enderecos/cep/${cep}`, { signal: controller.signal })
         .then((result) => {
           if (!active) return;
           setAddress((current) => ({
@@ -118,41 +119,46 @@ export default function CheckoutPage() {
           }));
           setCepLookupStatus("success");
         })
-        .catch((cause: Error) => {
+        .catch(() => {
           if (!active) return;
-          setError(cause.message);
           setCepLookupStatus("error");
         });
     }, 350);
 
     return () => {
       active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [address.cep]);
+  }, [normalizedCep, cepAttempt]);
 
   async function saveAddress(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const cep = String(form.get("cep") ?? "").replace(/\D/g, "");
+    const field = (name: string) => String(form.get(name) ?? "").trim();
+    if (!semCep && cep.length !== 8) { setError("Informe um CEP com 8 dígitos ou marque que não sabe o CEP."); return; }
     setSavingAddress(true);
     setError("");
     try {
       const saved = await request<Address>("/enderecos", {
         method: "POST",
         body: JSON.stringify({
-          cep: address.cep.replace(/\D/g, ""),
-          logradouro: address.logradouro,
-          numero: address.numero,
-          bairro: address.bairro,
-          cidade: address.cidade,
-          uf: address.uf,
-          ...(address.apelido?.trim() ? { apelido: address.apelido.trim() } : {}),
-          ...(address.complemento?.trim() ? { complemento: address.complemento.trim() } : {}),
+          cep: semCep ? null : cep,
+          logradouro: field("logradouro"),
+          numero: field("numero"),
+          bairro: field("bairro"),
+          cidade: field("cidade"),
+          uf: field("uf").toUpperCase(),
+          ...(field("apelido") ? { apelido: field("apelido") } : {}),
+          ...(field("complemento") ? { complemento: field("complemento") } : {}),
         }),
       });
       setAddresses((current) => [...current, saved]);
       setSelectedAddressId(saved.id);
       setShowAddressForm(false);
       setAddress(emptyAddress);
+      setSemCep(false);
       setStep(2);
     } catch (cause) {
       setError((cause as Error).message);
@@ -227,12 +233,15 @@ export default function CheckoutPage() {
 
         {showAddressForm && <form className="checkout-address-form" onSubmit={saveAddress}>
           <div className="checkout-form-title"><h3>{addresses.length ? "Novo endereço" : "Cadastre seu endereço"}</h3>{addresses.length > 0 && <button className="text-link" type="button" onClick={() => { setShowAddressForm(false); setAddress(emptyAddress); setError(""); }}>Cancelar</button>}</div>
-          <label>Apelido (opcional)<input value={address.apelido ?? ""} maxLength={60} placeholder="Casa, trabalho…" onChange={(event) => setAddress({ ...address, apelido: event.target.value })} /></label>
-          <label>CEP<input value={address.cep} inputMode="numeric" autoComplete="postal-code" required pattern="[0-9]{5}-[0-9]{3}" title="Informe um CEP com 8 dígitos." placeholder="00000-000" aria-describedby="checkout-cep-hint" onChange={(event) => setAddress((current) => ({ ...current, cep: formatCepInput(event.target.value) }))} /><small className={`checkout-cep-hint ${cepLookupStatus}`} id="checkout-cep-hint" aria-live="polite">{cepLookupStatus === "loading" ? "Consultando CEP…" : cepLookupStatus === "error" ? "Não foi possível preencher automaticamente; complete o endereço manualmente." : ""}</small></label>
-          <label>Rua / Avenida<input value={address.logradouro} autoComplete="address-line1" required maxLength={200} onChange={(event) => setAddress({ ...address, logradouro: event.target.value })} /></label>
-          <div className="checkout-fields-row"><label>Número<input value={address.numero} required maxLength={30} autoComplete="address-line2" onChange={(event) => setAddress({ ...address, numero: event.target.value })} /></label><label>Complemento (opcional)<input value={address.complemento ?? ""} maxLength={120} onChange={(event) => setAddress({ ...address, complemento: event.target.value })} /></label></div>
-          <label>Bairro<input value={address.bairro} required maxLength={120} onChange={(event) => setAddress({ ...address, bairro: event.target.value })} /></label>
-          <div className="checkout-fields-row"><label>Cidade<input value={address.cidade} required maxLength={120} onChange={(event) => setAddress({ ...address, cidade: event.target.value })} /></label><label>UF<input value={address.uf} required maxLength={2} autoComplete="address-level1" onChange={(event) => setAddress({ ...address, uf: event.target.value.toUpperCase() })} /></label></div>
+          <label>Apelido (opcional)<input name="apelido" value={address.apelido ?? ""} maxLength={60} placeholder="Casa, trabalho…" onChange={(event) => setAddress({ ...address, apelido: event.target.value })} /></label>
+          <label className="checkout-no-cep"><input type="checkbox" checked={semCep} onChange={event => { setSemCep(event.target.checked); setAddress(current => ({ ...current, cep: "" })); }} /> Não sei meu CEP</label>
+          {!semCep && <><CepInput value={address.cep} status={cepLookupStatus} onChange={cep => setAddress(current => ({ ...current, cep }))} />
+            {cepLookupStatus === "error" && <button className="text-link" type="button" onClick={() => setCepAttempt(attempt => attempt + 1)}>Tentar consultar novamente</button>}</>}
+          {semCep && <small className="checkout-cep-hint">Preencha o endereço abaixo para a entrega.</small>}
+          <label>Rua / Avenida<input name="logradouro" value={address.logradouro} autoComplete="section-entrega shipping address-line1" required maxLength={200} onChange={(event) => setAddress({ ...address, logradouro: event.target.value })} /></label>
+          <div className="checkout-fields-row"><label>Número<input name="numero" value={address.numero} required maxLength={30} autoComplete="off" onChange={(event) => setAddress({ ...address, numero: event.target.value })} /></label><label>Complemento (opcional)<input name="complemento" value={address.complemento ?? ""} maxLength={120} autoComplete="section-entrega shipping address-line2" onChange={(event) => setAddress({ ...address, complemento: event.target.value })} /></label></div>
+          <label>Bairro<input name="bairro" value={address.bairro} required maxLength={120} autoComplete="section-entrega shipping address-level3" onChange={(event) => setAddress({ ...address, bairro: event.target.value })} /></label>
+          <div className="checkout-fields-row"><label>Cidade<input name="cidade" value={address.cidade} required maxLength={120} autoComplete="section-entrega shipping address-level2" onChange={(event) => setAddress({ ...address, cidade: event.target.value })} /></label><label>UF<input name="uf" value={address.uf} required maxLength={2} autoComplete="section-entrega shipping address-level1" onChange={(event) => setAddress({ ...address, uf: event.target.value.toUpperCase() })} /></label></div>
           <button className="primary-button full-button" type="submit" disabled={savingAddress}>{savingAddress ? "Salvando endereço…" : "Salvar e continuar para pagamento"} <span>→</span></button>
         </form>}
       </>}

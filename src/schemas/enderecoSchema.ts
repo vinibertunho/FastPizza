@@ -6,12 +6,16 @@ export const cepSchema = z.string().trim()
   .pipe(z.string().regex(/^\d{8}$/, "Informe um CEP com 8 dígitos, com ou sem hífen."));
 
 const cep = cepSchema;
+const cepEndereco = z.preprocess(
+  value => typeof value === "string" && !value.trim() ? null : value,
+  cep.nullable(),
+).optional();
 
 export const consultarCepSchema = z.object({ cep });
 
 export const criarEnderecoSchema = z.object({
   apelido: z.string().trim().min(1).max(60).optional(),
-  cep,
+  cep: cepEndereco,
   logradouro: z.string().trim().min(2).max(200),
   numero: z.string().trim().min(1).max(30),
   complemento: z.string().trim().max(120).optional(),
