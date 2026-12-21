@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
+import SupportOrderForm from "./SupportOrderForm";
 
 type Topic = { id: string; label: string; url: string };
 
@@ -13,6 +14,7 @@ export default function WhatsAppSupport() {
   const [open, setOpen] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [orderHelp, setOrderHelp] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -33,10 +35,10 @@ export default function WhatsAppSupport() {
   useEffect(() => {
     if (!open) return;
     function keydown(event: KeyboardEvent) {
-      if (event.key === "Escape") { setOpen(false); trigger.current?.focus(); }
+      if (event.key === "Escape") { setOpen(false); setOrderHelp(false); trigger.current?.focus(); }
     }
     function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !container.current?.contains(event.target)) setOpen(false);
+      if (event.target instanceof Node && !container.current?.contains(event.target)) { setOpen(false); setOrderHelp(false); }
     }
     document.addEventListener("keydown", keydown);
     document.addEventListener("pointerdown", outside);
@@ -46,15 +48,19 @@ export default function WhatsAppSupport() {
   return <div className="whatsapp-support" ref={container}>
     {open && <section className="support-panel" id="whatsapp-support-panel" aria-label="Central de ajuda">
       <div className="support-panel-header"><span className="support-avatar"><WhatsAppIcon /></span><div><strong>Central de ajuda</strong><small>Fast Pizza · WhatsApp</small></div>
-        <button type="button" className="support-close" aria-label="Fechar central de ajuda" onClick={() => { setOpen(false); trigger.current?.focus(); }}><Icon name="close" /></button>
+        <button type="button" className="support-close" aria-label="Fechar central de ajuda" onClick={() => { setOpen(false); setOrderHelp(false); trigger.current?.focus(); }}><Icon name="close" /></button>
       </div>
-      <div className="support-panel-body"><p>Olá! Como podemos ajudar?</p><small>Escolha um assunto para conversar com a equipe.</small>
+      <div className="support-panel-body">{orderHelp && status === "ready" && topics.find(topic => topic.id === "pedido")
+        ? <SupportOrderForm whatsappUrl={topics.find(topic => topic.id === "pedido")!.url} onBack={() => setOrderHelp(false)} />
+        : <><p>Olá! Como podemos ajudar?</p><small>Escolha um assunto para conversar com a equipe.</small>
         {status === "loading" && <p role="status">Carregando atendimento…</p>}
         {status === "error" && <p role="status">Atendimento indisponível no momento. Feche e abra para tentar novamente.</p>}
-        {status === "ready" && <div className="support-topics">{topics.map(topic => <a key={topic.id} href={topic.url} target="_blank" rel="noopener noreferrer">{topic.label}<Icon name="arrow" /></a>)}</div>}
+        {status === "ready" && <div className="support-topics">{topics.map(topic => topic.id === "pedido"
+          ? <button type="button" key={topic.id} onClick={() => setOrderHelp(true)}>{topic.label}<Icon name="arrow" /></button>
+          : <a key={topic.id} href={topic.url} target="_blank" rel="noopener noreferrer">{topic.label}<Icon name="arrow" /></a>)}</div>}</>}
       </div>
     </section>}
-    <button ref={trigger} type="button" className="support-trigger" aria-expanded={open} aria-controls={open ? "whatsapp-support-panel" : undefined} onClick={() => setOpen(!open)}>
+    <button ref={trigger} type="button" className="support-trigger" aria-expanded={open} aria-controls={open ? "whatsapp-support-panel" : undefined} onClick={() => { setOpen(!open); if (open) setOrderHelp(false); }}>
       {open ? <Icon name="close" /> : <WhatsAppIcon />}<span>{open ? "Fechar" : "Ajuda"}</span>
     </button>
   </div>;
