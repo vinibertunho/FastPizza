@@ -482,6 +482,12 @@ test("adicionais usam preços do banco por cobertura e quantidade", async () => 
   }
 });
 
+test("vale-refeição é aceito sem troco e rejeita valor de troco", () => {
+  const pedido = { tipoEntrega: "RETIRADA", pagamento: "VALE_REFEICAO", itens: [{ varianteId: 1, quantidade: 1 }] };
+  assert.equal(pedidoSchema.parse(pedido).pagamento, "VALE_REFEICAO");
+  assert.equal(pedidoSchema.safeParse({ ...pedido, trocoPara: 10000 }).success, false);
+});
+
 test("CEP aceita hífen, espaços e formatação de celular com oito dígitos", () => {
   const { consultarCepSchema } = require("../dist/src/schemas/enderecoSchema.js");
   for (const cep of ["01310930", "01310-930", "01310‑930", " 01310 – 930 ", "0131-0930"]) {

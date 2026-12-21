@@ -20,11 +20,9 @@ export default function Header() {
   }, [menuOpen]);
 
   const menuItems = [
-    { to: "/", label: "Início", icon: "home" as const },
     { to: "/cardapio", label: "Cardápio", icon: "book" as const },
     { to: "/carrinho", label: cartCount ? `Carrinho (${cartCount})` : "Carrinho", icon: "bag" as const },
     { to: "/pedidos", label: "Meus pedidos", icon: "receipt" as const },
-    { to: "/rodizio", label: "Rodízio", icon: "pizza" as const },
     { to: "/conta", label: user ? "Minha conta" : "Entrar ou criar conta", icon: "user" as const },
   ];
 
@@ -32,7 +30,7 @@ export default function Header() {
     <header className="topbar">
       <div className="topbar-inner">
         <button className="icon-button menu-button" type="button" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} aria-controls="site-menu" onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? "close" : "menu"} /></button>
-        <Link className="brand" to="/" onClick={() => setMenuOpen(false)}><span className="brand-mark"><Icon name="pizza" /></span>Fast Pizza</Link>
+        <Link className="brand" to="/cardapio" onClick={() => setMenuOpen(false)}><span className="brand-mark"><Icon name="pizza" /></span>Fast Pizza</Link>
         <div className="header-actions"><Link className="account-link" to="/conta">{user ? user.nome.split(" ")[0] : "Entrar"}</Link><Link className="icon-button cart-button" aria-label="Abrir carrinho" to="/carrinho"><Icon name="bag" />{cartCount > 0 && <span className="cart-badge">{cartCount}</span>}</Link></div>
       </div>
     </header>

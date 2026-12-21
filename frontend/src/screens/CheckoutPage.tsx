@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "../lib/navigation";
+import { useNavigate } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
 import Icon from "../components/Icon";
 import { request } from "../services/api";
@@ -55,13 +55,12 @@ export default function CheckoutPage() {
   const [cepLookupStatus, setCepLookupStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [savingAddress, setSavingAddress] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
-  const [payment, setPayment] = useState<"CREDITO" | "DINHEIRO" | "PIX">("CREDITO");
+  const [payment, setPayment] = useState<"CREDITO" | "DEBITO" | "DINHEIRO" | "VALE_REFEICAO">("DINHEIRO");
   const [needsChange, setNeedsChange] = useState(false);
   const [cashAmount, setCashAmount] = useState("");
   const [quote, setQuote] = useState<{ subtotal: number; taxaEntrega: number; total: number } | null>(null);
   const [error, setError] = useState("");
   const lastLookedUpCep = useRef("");
-  const allowUnpaidTestOrders = process.env.NEXT_PUBLIC_ALLOW_UNPAID_TEST_ORDERS === "true";
 
   useEffect(() => {
     let active = true;
@@ -80,7 +79,7 @@ export default function CheckoutPage() {
   const selectedAddress = addresses.find((item) => item.id === selectedAddressId) ?? null;
 
   useEffect(() => {
-    if (step !== 2 || !selectedAddress || !cart.length || !allowUnpaidTestOrders) return;
+    if (step !== 2 || !selectedAddress || !cart.length) return;
     let active = true;
     setQuote(null);
     try {
@@ -90,7 +89,7 @@ export default function CheckoutPage() {
         .catch((cause: Error) => { if (active) setError(cause.message); });
     } catch (cause) { setError((cause as Error).message); }
     return () => { active = false; };
-  }, [step, selectedAddress, cart, allowUnpaidTestOrders]);
+  }, [step, selectedAddress, cart]);
 
   useEffect(() => {
     const cep = address.cep.replace(/\D/g, "");
@@ -162,7 +161,7 @@ export default function CheckoutPage() {
     }
   }
 
-  async function submitTestOrder() {
+  async function submitOrder() {
     if (!selectedAddress) {
       setError("Selecione ou cadastre um endereço antes de enviar o pedido.");
       return;
@@ -186,7 +185,6 @@ export default function CheckoutPage() {
           enderecoId: selectedAddress.id,
           tipoEntrega: "DELIVERY",
           pagamento: payment,
-          modoTeste: true,
           ...(changeAmount !== null ? { trocoPara: changeAmount } : {}),
           itens: orderItems(cart),
         }),
@@ -241,9 +239,9 @@ export default function CheckoutPage() {
     </section> : <section className="checkout-step-card">
       <div className="checkout-step-heading"><div><p className="admin-eyebrow">ETAPA 2 DE 2</p><h2>Pagamento</h2><p>O endereço de entrega foi selecionado.</p></div></div>
       {selectedAddress && <div className="checkout-selected-address"><span>ENTREGA EM</span><strong>{selectedAddress.apelido || selectedAddress.logradouro}</strong><p>{formatAddress(selectedAddress)}</p></div>}
-      {allowUnpaidTestOrders ? <>
+      <>
         <fieldset className="checkout-payment-options"><legend>Como deseja pagar?</legend>
-          {([ ["CREDITO", "Cartão de crédito na entrega"], ["DINHEIRO", "Dinheiro na entrega"], ["PIX", "Pix antecipado"] ] as const).map(([value, label]) =>
+          {([ ["DINHEIRO", "Dinheiro na entrega"], ["CREDITO", "Cartão de crédito na entrega"], ["DEBITO", "Cartão de débito na entrega"], ["VALE_REFEICAO", "Vale-refeição na entrega"] ] as const).map(([value, label]) =>
             <label className={`saved-address-option${payment === value ? " selected" : ""}`} key={value}>
               <input type="radio" name="payment" checked={payment === value} onChange={() => { setPayment(value); setError(""); }} /><strong>{label}</strong>
             </label>)}
@@ -254,12 +252,9 @@ export default function CheckoutPage() {
             {quote && parseReais(cashAmount) !== null && <p role="status">{parseReais(cashAmount)! < quote.total ? "O valor precisa ser igual ou maior que o total." : `Troco: ${money(parseReais(cashAmount)! - quote.total)}`}</p>}</>}
         </div>}
         {quote && <p className="checkout-quote">Subtotal: {money(quote.subtotal)} · Entrega: {money(quote.taxaEntrega)} · <strong>Total: {money(quote.total)}</strong></p>}
-        <div className="payment-pending checkout-test-order"><span aria-hidden="true">🧪</span><div><strong>Pedido de teste — sem pagamento</strong><p>Nenhuma cobrança será feita. O pedido ficará marcado como “NÃO PAGO · TESTE”, aparecerá nas comandas e ficará fora das vendas e do fechamento de caixa.</p></div></div>
-        <div className="checkout-payment-actions"><button className="text-link" type="button" onClick={() => setStep(1)}>← Voltar ao endereço</button><button className="primary-button" type="button" onClick={() => void submitTestOrder()} disabled={submittingOrder || !quote || (payment === "DINHEIRO" && needsChange && (parseReais(cashAmount) === null || parseReais(cashAmount)! < quote.total))}>{submittingOrder ? "Enviando pedido…" : "Enviar pedido de teste"} <span>→</span></button></div>
-      </> : <>
-        <div className="payment-pending"><span aria-hidden="true">⏳</span><div><strong>Formas de pagamento em confirmação</strong><p>A pizzaria ainda está confirmando as opções e como será feita a cobrança. Nenhuma cobrança ou pedido será enviado nesta etapa.</p></div></div>
-        <div className="checkout-payment-actions"><button className="text-link" type="button" onClick={() => setStep(1)}>← Voltar ao endereço</button><Link className="primary-button back-to-cart" to="/carrinho">Voltar ao carrinho</Link></div>
-      </>}
+        <div className="payment-pending"><div><strong>Pagamento na entrega</strong><p>O pagamento será feito com a equipe na entrega.{payment === "VALE_REFEICAO" ? " As bandeiras de vale-refeição ainda serão confirmadas pela pizzaria." : ""}</p></div></div>
+        <div className="checkout-payment-actions"><button className="text-link" type="button" onClick={() => setStep(1)}>← Voltar ao endereço</button><button className="primary-button" type="button" onClick={() => void submitOrder()} disabled={submittingOrder || !quote || (payment === "DINHEIRO" && needsChange && (parseReais(cashAmount) === null || parseReais(cashAmount)! < quote.total))}>{submittingOrder ? "Enviando pedido…" : "Confirmar pedido"} <span>→</span></button></div>
+      </>
     </section>}
   </section>;
 }

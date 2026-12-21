@@ -49,7 +49,7 @@ export default function CartPage() {
         <div className="summary-line"><span>Subtotal (inclui bordas)</span><strong>{money(subtotal)}</strong></div>
         <div className="summary-line"><span>Taxa de entrega</span><span>A confirmar</span></div>
         <div className="summary-total"><span>Total parcial</span><strong>{money(subtotal)}</strong></div>
-        <p className="small-note">{user ? "Você está conectado. Seu pedido ficará associado à sua conta." : "Entre ou crie sua conta para salvar seus dados e continuar com o pedido."} A taxa de entrega e o pagamento serão definidos pela pizzaria.</p>
+        <p className="small-note">{user ? "Você está conectado. Seu pedido ficará associado à sua conta." : "Entre ou crie sua conta para salvar seus dados e continuar com o pedido."} A taxa de entrega e a forma de pagamento aparecem na finalização.</p>
         <button className="primary-button full-button" onClick={() => navigate("/finalizar")}>{user ? "Continuar" : "Entrar para continuar"} <span>→</span></button>
       </aside>
     </>}

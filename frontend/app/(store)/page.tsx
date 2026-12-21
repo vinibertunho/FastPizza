@@ -1,6 +1,5 @@
-import HomePage from "@/src/screens/HomePage";
-import { publicProducts } from "@/src/lib/publicCatalog";
+import { redirect } from "next/navigation";
 
-export default async function Page() {
-  return <HomePage initialProducts={await publicProducts()} />;
+export default function Page() {
+  redirect("/cardapio");
 }

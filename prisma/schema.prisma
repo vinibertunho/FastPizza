@@ -229,6 +229,7 @@ enum FormaPagamento {
   CREDITO
   DEBITO
   DINHEIRO
+  VALE_REFEICAO
   TESTE_SEM_PAGAMENTO
 }
 

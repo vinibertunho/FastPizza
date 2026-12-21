@@ -41,7 +41,7 @@ export const pedidoSchema = z
     cidade: z.string().trim().max(120).optional(),
     uf: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
     tipoEntrega: z.enum(["DELIVERY", "RETIRADA"]),
-    pagamento: z.enum(["PIX", "CREDITO", "DEBITO", "DINHEIRO", "TESTE_SEM_PAGAMENTO"]),
+    pagamento: z.enum(["PIX", "CREDITO", "DEBITO", "DINHEIRO", "VALE_REFEICAO", "TESTE_SEM_PAGAMENTO"]),
     modoTeste: z.boolean().optional(),
     trocoPara: z.number().int().positive().max(2147483647).optional(),
     observacao: z.string().trim().max(500).optional(),

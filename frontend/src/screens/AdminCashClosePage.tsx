@@ -44,7 +44,7 @@ type CashClose = {
 type PendingCash = { quantidadePedidos: number; totalCentavos: number; pedidos: CashOrder[] };
 
 const statusLabels: Record<string, string> = { CONFIRMADO: "Confirmado", ENTREGUE: "Entregue" };
-const paymentLabels: Record<string, string> = { PIX: "Pix", CREDITO: "Cartão na entrega (crédito)", DEBITO: "Cartão na entrega (débito)", DINHEIRO: "Dinheiro", TESTE_SEM_PAGAMENTO: "NÃO PAGO · TESTE" };
+const paymentLabels: Record<string, string> = { PIX: "Pix", CREDITO: "Cartão na entrega (crédito)", DEBITO: "Cartão na entrega (débito)", DINHEIRO: "Dinheiro", VALE_REFEICAO: "Vale-refeição na entrega", TESTE_SEM_PAGAMENTO: "NÃO PAGO · TESTE" };
 
 function getOrderStatus(order: CashOrder) {
   return order.statusNoFechamento ?? order.status;

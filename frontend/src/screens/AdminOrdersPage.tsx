@@ -54,6 +54,7 @@ const paymentLabels: Record<string, string> = {
   CREDITO: "Cartão na entrega (crédito)",
   DEBITO: "Cartão na entrega (débito)",
   DINHEIRO: "Dinheiro na entrega",
+  VALE_REFEICAO: "Vale-refeição na entrega",
   TESTE_SEM_PAGAMENTO: "NÃO PAGO · TESTE",
 };
 
