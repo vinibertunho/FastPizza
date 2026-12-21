@@ -430,8 +430,10 @@ test("borda mista exige duas bordas distintas e calcula a média no servidor", a
   const originalTransaction = prisma.$transaction;
   let saved;
   const borders = [{ id: 2, preco: 701 }, { id: 3, preco: 1000 }];
+  let automatico = false;
   prisma.cliente.findUnique = async () => ({ id: 1 });
   prisma.$transaction = async (callback) => callback({
+    configuracaoPedidos: { findUnique: async () => ({ aceitarAutomatico: automatico }) },
     variante: { findMany: async () => [{ id: 1, preco: 5000, produto: { nome: "Pizza", categoria: { nome: "PIZZAS_SALGADAS" } } }] },
     borda: { findMany: async () => borders },
     pedido: { create: async ({ data }) => { saved = data; return data; } },
@@ -442,6 +444,11 @@ test("borda mista exige duas bordas distintas e calcula a média no servidor", a
     assert.equal(saved.itens.create[0].precoBorda, 851);
     assert.equal(saved.itens.create[0].bordaSecundariaId, 3);
     assert.equal(saved.total, 11702);
+    assert.equal(saved.status, undefined);
+    automatico = true;
+    await service.criar(1, data);
+    assert.equal(saved.status, "CONFIRMADO");
+    assert.deepEqual(saved.impressaoAutomatica, { create: {} });
     borders.pop();
     await assert.rejects(() => service.criar(1, data), (error) => error.code === "INVALID_BORDER");
   } finally {
@@ -464,6 +471,7 @@ test("adicionais usam preços do banco por cobertura e quantidade", async () => 
   let categoria = "PIZZAS_SALGADAS";
   prisma.cliente.findUnique = async () => ({ id: 1 });
   prisma.$transaction = async callback => callback({
+    configuracaoPedidos: { findUnique: async () => null },
     variante: { findMany: async () => [{ id: 1, preco: 5000, produto: { nome: "Pizza", categoria: { nome: categoria } } }] },
     borda: { findMany: async () => [] },
     adicional: { findMany: async () => [{ id: 2, nome: "Catupiry", precoMeia: 1000, precoInteira: 2000 }] },
@@ -486,6 +494,35 @@ test("vale-refeição é aceito sem troco e rejeita valor de troco", () => {
   const pedido = { tipoEntrega: "RETIRADA", pagamento: "VALE_REFEICAO", itens: [{ varianteId: 1, quantidade: 1 }] };
   assert.equal(pedidoSchema.parse(pedido).pagamento, "VALE_REFEICAO");
   assert.equal(pedidoSchema.safeParse({ ...pedido, trocoPara: 10000 }).success, false);
+});
+
+test("fila de impressão reserva um pedido e exige o token para concluir", async () => {
+  const atendimento = require("../dist/src/services/atendimentoPedidosService.js").default;
+  const fila = prisma.impressaoPedido;
+  const originalFind = fila.findFirst;
+  const originalUpdate = fila.updateMany;
+  const originalOrder = prisma.pedido.findUniqueOrThrow;
+  const originalQuery = prisma.$queryRaw;
+  const updates = [];
+  fila.findFirst = async () => ({ pedidoId: 42 });
+  fila.updateMany = async args => { updates.push(args); return { count: 1 }; };
+  prisma.pedido.findUniqueOrThrow = async () => ({ id: 42 });
+  prisma.$queryRaw = async () => [{ pronto: true }];
+  try {
+    const job = await atendimento.reservarImpressao();
+    assert.equal(job.pedido.id, 42);
+    assert.match(job.reservaToken, /^[0-9a-f-]{36}$/);
+    assert.equal(updates[0].where.concluidaEm, null);
+    await atendimento.concluirImpressao(42, job.reservaToken);
+    assert.equal(updates[1].where.reservaToken, job.reservaToken);
+    fila.updateMany = async () => ({ count: 0 });
+    await assert.rejects(() => atendimento.concluirImpressao(42, job.reservaToken), error => error.code === "PRINT_RESERVATION_INVALID");
+  } finally {
+    fila.findFirst = originalFind;
+    fila.updateMany = originalUpdate;
+    prisma.pedido.findUniqueOrThrow = originalOrder;
+    prisma.$queryRaw = originalQuery;
+  }
 });
 
 test("CEP aceita hífen, espaços e formatação de celular com oito dígitos", () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "../lib/navigation";
 import { adminRequest, logoutAdmin, readAdminSession } from "../services/admin";
 import { money } from "../types";
@@ -76,38 +76,114 @@ export default function AdminOrdersPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [automatico, setAutomatico] = useState<boolean | null>(null);
+  const [savingMode, setSavingMode] = useState(false);
+  const printInProgress = useRef(false);
+  const reserving = useRef(false);
+  const automaticReservation = useRef<{ pedidoId: number; reservaToken: string } | null>(null);
 
-  const loadOrders = useCallback(async () => {
+  const loadOrders = useCallback(async (silent = false) => {
     if (!session) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError("");
     try {
       setOrders(await adminRequest<AdminOrder[]>("/pedidos", session.token));
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [session?.token]);
 
   useEffect(() => { void loadOrders(); }, [loadOrders]);
 
   useEffect(() => {
+    if (!session?.token) return;
+    let active = true;
+    void adminRequest<{ aceitarAutomatico: boolean }>("/pedidos/configuracao-atendimento", session.token)
+      .then(result => { if (active) setAutomatico(result.aceitarAutomatico); })
+      .catch((cause: Error) => { if (active) setError(cause.message); });
+    return () => { active = false; };
+  }, [session?.token]);
+
+  useEffect(() => {
+    if (!session?.token) return;
+    const token = session.token;
+    let active = true;
+    async function checkQueue() {
+      if (!active || document.visibilityState !== "visible" || printInProgress.current || reserving.current) return;
+      reserving.current = true;
+      try {
+        const job = await adminRequest<{ pedido: AdminOrder; reservaToken: string } | null>("/pedidos/impressao/reservar", token, { method: "POST" });
+        if (!active) return;
+        if (job) {
+          printInProgress.current = true;
+          automaticReservation.current = { pedidoId: job.pedido.id, reservaToken: job.reservaToken };
+          setPrintOrder(job.pedido);
+          setNotice(`Pedido #${job.pedido.id} aceito automaticamente. Abrindo a comanda.`);
+        }
+        if (job) void loadOrders(true);
+      } catch (cause) {
+        if (active) setError((cause as Error).message);
+      } finally { reserving.current = false; }
+    }
+    void checkQueue();
+    const timer = window.setInterval(() => void checkQueue(), 15000);
+    const onVisible = () => { if (document.visibilityState === "visible") void checkQueue(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [session?.token, loadOrders]);
+
+  useEffect(() => {
     if (!printOrder) return;
-    const timer = window.setTimeout(() => window.print(), 180);
-    const afterPrint = () => setPrintOrder(null);
+    const timer = window.setTimeout(() => {
+      try { window.print(); } catch { printInProgress.current = false; setPrintOrder(null); setError("Não foi possível abrir a impressão. Use Imprimir comanda para tentar novamente."); }
+    }, 180);
+    const afterPrint = () => {
+      const reservation = automaticReservation.current;
+      automaticReservation.current = null;
+      printInProgress.current = false;
+      setPrintOrder(null);
+      if (reservation && session?.token) {
+        void adminRequest("/pedidos/impressao/concluir", session.token, { method: "POST", body: JSON.stringify(reservation) })
+          .catch((cause: Error) => setError(`Não foi possível registrar a impressão: ${cause.message}`));
+      }
+    };
     window.addEventListener("afterprint", afterPrint, { once: true });
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("afterprint", afterPrint);
     };
-  }, [printOrder]);
+  }, [printOrder, session?.token]);
 
   if (!session) return <Navigate to="/admin" replace />;
 
   function signOut() {
     logoutAdmin();
     window.location.assign("/admin");
+  }
+
+  async function changeMode(value: boolean) {
+    setSavingMode(true); setError(""); setNotice("");
+    try {
+      const result = await adminRequest<{ aceitarAutomatico: boolean }>("/pedidos/configuracao-atendimento", session!.token, {
+        method: "PATCH", body: JSON.stringify({ aceitarAutomatico: value }),
+      });
+      setAutomatico(result.aceitarAutomatico);
+      setNotice(result.aceitarAutomatico ? "Aceite automático ativado para novos pedidos." : "Aceite manual ativado para novos pedidos.");
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setSavingMode(false); }
+  }
+
+  function printManually(order: AdminOrder) {
+    if (printInProgress.current || reserving.current) {
+      setNotice("A impressão está ocupada. Use Imprimir comanda novamente após concluir a impressão atual.");
+      return false;
+    }
+    printInProgress.current = true;
+    automaticReservation.current = null;
+    setPrintOrder(order);
+    return true;
   }
 
   async function confirmAndPrint(order: AdminOrder) {
@@ -121,8 +197,7 @@ export default function AdminOrdersPage() {
       });
       const confirmed = { ...order, ...updated, cliente: order.cliente };
       setOrders((current) => current.map((item) => item.id === order.id ? confirmed : item));
-      setPrintOrder(confirmed);
-      setNotice(`Pedido #${order.id} confirmado. Abrindo a comanda para impressão.`);
+      if (printManually(confirmed)) setNotice(`Pedido #${order.id} confirmado. Abrindo a comanda para impressão.`);
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -148,6 +223,15 @@ export default function AdminOrdersPage() {
         <div className="cash-close-actions"><Link className="admin-manage-link" to="/admin/caixa">Fechar caixa</Link><button className="admin-refresh" onClick={() => void loadOrders()} disabled={loading}>{loading ? "Atualizando…" : "Atualizar pedidos"}</button></div>
       </div>
 
+      <section className="order-acceptance-settings" aria-label="Modo de aceitação de pedidos">
+        <div><strong>Aceitação de pedidos</strong><p>Escolha como os novos pedidos serão confirmados.</p></div>
+        <div className="order-acceptance-options" role="group" aria-label="Modo de aceitação">
+          <button type="button" aria-pressed={automatico === false} disabled={automatico === null || savingMode} onClick={() => void changeMode(false)}>Manual</button>
+          <button type="button" aria-pressed={automatico === true} disabled={automatico === null || savingMode} onClick={() => void changeMode(true)}>Automático</button>
+        </div>
+        <small>Na opção automática, a comanda abre para impressão nesta tela enquanto ela estiver aberta e visível. A impressão depende da configuração do navegador e da impressora.</small>
+      </section>
+
       {error && <div className="admin-alert" role="alert"><div><strong>Não foi possível carregar ou atualizar os pedidos</strong><span>{error}</span></div><button onClick={() => void loadOrders()}>Tentar novamente</button></div>}
       {notice && <p className="flavor-success" role="status">{notice}</p>}
 
@@ -171,7 +255,7 @@ export default function AdminOrdersPage() {
           {order.modoTeste && <strong className="admin-order-customization">PEDIDO DE TESTE · NÃO COBRADO</strong>}
           {order.pagamento === "DINHEIRO" && <p className="admin-order-detail">{order.trocoPara != null ? `Troco para ${money(order.trocoPara)} · Troco: ${money(order.trocoPara - order.total)}` : "Não precisa de troco"}</p>}
           <div className="admin-order-actions">
-            <button className="admin-refresh" onClick={() => setPrintOrder(order)}>Imprimir comanda</button>
+            <button className="admin-refresh" onClick={() => printManually(order)}>Imprimir comanda</button>
             {order.status === "PENDENTE" && <button className="admin-manage-link" disabled={busyId !== null} onClick={() => void confirmAndPrint(order)}>{busyId === order.id ? "Confirmando…" : "Aceitar e imprimir"}</button>}
           </div>
         </article>)}

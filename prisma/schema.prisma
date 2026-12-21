@@ -118,11 +118,29 @@ model Pedido {
   fechamentoCaixa FechamentoCaixa? @relation(fields: [fechamentoCaixaId], references: [id], onDelete: SetNull)
   statusNoFechamento StatusPedido?
   itens        ItemPedido[]
+  impressaoAutomatica ImpressaoPedido?
   criadoEm     DateTime       @default(now())
   atualizadoEm DateTime       @updatedAt
 
   @@index([enderecoId])
   @@index([fechamentoCaixaId])
+}
+
+model ConfiguracaoPedidos {
+  id                Int      @id @default(1)
+  aceitarAutomatico Boolean  @default(false)
+  atualizadoEm       DateTime @updatedAt
+}
+
+model ImpressaoPedido {
+  pedidoId     Int      @id
+  pedido       Pedido   @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  reservaToken String?
+  reservaAte   DateTime?
+  concluidaEm  DateTime?
+  criadoEm     DateTime @default(now())
+
+  @@index([concluidaEm, reservaAte])
 }
 
 model FechamentoCaixa {

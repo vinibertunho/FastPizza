@@ -1,0 +1,117 @@
+/* O tema acompanha a preferência do dispositivo. A impressão permanece clara. */
+:root { color-scheme: light; }
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #151c17;
+    --paper: #202a22;
+    --ink: #f1eadc;
+    --muted: #bcb6a8;
+    --line: #39463b;
+    --red: #a9d4ac;
+    --red-dark: #c6e5c4;
+    --red-soft: #293d2e;
+    --shadow: 0 20px 55px rgba(0, 0, 0, .28);
+    --shadow-small: 0 8px 25px rgba(0, 0, 0, .2);
+    color: var(--ink);
+    background: var(--canvas);
+  }
+  body, .app-shell, .admin-dashboard-page { background: var(--canvas); color: var(--ink); }
+  .topbar, .admin-topbar, .bottom-nav { background: rgba(29, 39, 31, .96); border-color: var(--line); }
+  .site-footer, .menu-drawer { background: #1b241d; border-color: var(--line); }
+  .brand-mark, .primary-button, .product-card-bottom button, .search-box button,
+  .filter-row button.active { background: #376449; color: #fff; border-color: #568160; }
+  .brand-mark:hover, .primary-button:hover, .product-card-bottom button:hover,
+  .search-box button:hover { background: #416f52; }
+  .bottom-nav a, .account-link, .back-link, .small-note, .customization-hint,
+  .developer-credit a, .admin-footer-link { color: var(--muted); }
+  .bottom-nav a.active, .admin-footer-link:hover { color: var(--red); }
+  .menu-drawer-link:hover, .menu-drawer-link.active { background: var(--red-soft); color: var(--red-dark); border-color: var(--line); }
+  .product-name-panel, .product-list .product-name-panel, .product-title-panel,
+  .product-card:hover .product-name-panel, .rodizio-promo, .admin-welcome-card {
+    background: linear-gradient(120deg, #293a2d, #38352a);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .search-box, .filter-row button, .choice-list, .choice-row, .border-row,
+  .loading, .empty-state, .cart-item, .summary-card, .order-card, .rodizio-card,
+  .flavor-columns > div, .auth-modal, .three-flavor-toggle, .flavor-count-options button,
+  .flavor-option, .pending-card, .checkout-step-card, .saved-address-option,
+  .account-form, .admin-login-card, .admin-stat-card, .admin-order-card,
+  .cash-close-history-row, .flavor-admin-card, .admin-logout, .admin-refresh {
+    background: var(--paper);
+    border-color: var(--line);
+    color: var(--ink);
+  }
+  .section-block textarea, .checkout-address-form input, .admin-login-form input,
+  .flavor-controls input, .auth-modal input, .account-form input, .checkout-change input:not([type="checkbox"]),
+  .support-order-form input, select {
+    background: #19221b;
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  input, textarea, select { color: var(--ink); }
+  input::placeholder, textarea::placeholder { color: #a59e90; }
+  .choice-row, .border-row, .summary-line strong, .summary-total, .flavor-count-options button > strong,
+  .saved-address-option strong, .checkout-form-title h3, .checkout-address-form label,
+  .admin-login-card h1, .admin-heading-row h1, .admin-login-form label,
+  .admin-user-chip strong, .admin-stat-card strong, .cash-close-subheading h2,
+  .cash-close-history h2, .cash-close-history-row > div strong, .cash-order-card h3,
+  .flavor-admin-info h2, .admin-order-heading h2, .admin-order-line,
+  .admin-order-meta strong, .admin-welcome-card h2 { color: var(--ink); }
+  .product-card-bottom small, .three-flavor-toggle small, .helper-text, .flavor-option small,
+  .checkout-cep-hint, .saved-address-option small, .admin-muted, .admin-login-footnote,
+  .admin-brand small, .admin-user-chip small, .admin-stat-card p, .admin-stat-card small,
+  .admin-dashboard-footer, .cash-close-history-row small, .flavor-controls > span,
+  .flavor-admin-info p, .flavor-empty, .admin-order-heading small, .admin-order-detail,
+  .admin-order-line > strong:first-child small, .admin-order-meta { color: var(--muted); }
+  .flavor-config, .pizza-additions, .order-acceptance-settings {
+    background: linear-gradient(135deg, #27372b, #272820);
+    border-color: var(--line);
+    color: var(--ink);
+  }
+  .flavor-step, .flavor-base-selected, .flavor-option.selected, .flavor-count-options button.active,
+  .checkout-account, .checkout-progress li.active, .saved-address-option.selected,
+  .checkout-selected-address, .secondary-button, .admin-manage-link, .flavor-success,
+  .additions-total, .addition-card.is-selected { background: #293e2e; color: #d5e9d0; border-color: #5b795d; }
+  .flavor-base-selected > strong, .flavor-base-selected > span, .flavor-base-selected > small,
+  .flavor-count-options button.active > strong, .flavor-count-options button.active > span,
+  .checkout-selected-address > span, .checkout-selected-address strong, .checkout-selected-address p,
+  .checkout-progress li.active, .saved-address-option em, .admin-manage-link,
+  .admin-eyebrow, .admin-store-link, .admin-brand, .admin-dashboard-footer a { color: #bbd9b7; }
+  .checkout-account > span, .admin-avatar, .admin-stat-icon.green { background: #304735; color: #c3dfbe; }
+  .checkout-progress li, .checkout-progress li > span, .quantity-control, .section-title .optional,
+  .broto-flavor-note, .flavor-admin-note, .admin-order-status, .cart-thumb {
+    background: #2a3026;
+    color: var(--muted);
+    border-color: var(--line);
+  }
+  .payment-pending, .status-pill, .admin-order-status.pendente, .admin-stat-icon.amber {
+    background: #3e3420; color: #f4d58e; border-color: #655338;
+  }
+  .payment-pending strong, .payment-pending p, .flavor-admin-note strong, .flavor-admin-note p,
+  .order-acceptance-settings p, .order-acceptance-settings small { color: var(--muted); }
+  .alert, .checkout-error, .admin-form-error, .admin-alert, .admin-order-status.cancelado {
+    background: #422923; color: #ffc5b5; border-color: #70483c;
+  }
+  .notice, .admin-order-status.confirmado, .admin-order-status.pronto, .admin-order-status.entregue {
+    background: #263c2c; color: #c4e7bd; border-color: #4b6d4c;
+  }
+  .admin-order-customization { color: #ffbf9f; }
+  .admin-login-card, .flavor-admin-card.unavailable { background: var(--paper); }
+  .order-acceptance-options, .addition-card, .additions-search, .additions-expand,
+  .addition-options button, .support-panel, .support-topics a, .support-topics button,
+  .support-order-results button { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  .addition-name strong, .additions-heading h2, .additions-total, .order-acceptance-settings strong,
+  .support-panel, .support-order-form h3 { color: var(--ink); }
+  .additions-description, .additions-heading p, .additions-optional, .addition-name span,
+  .support-panel-body small, .support-back { color: var(--muted); }
+  .addition-card.is-selected, .addition-options button[aria-pressed="true"],
+  .order-acceptance-options button[aria-pressed="true"] { background: #34533a; color: #f3f6ec; border-color: #6a956b; }
+  .addition-options button strong, .additions-search input { color: inherit; }
+  .order-acceptance-options { background: #19221b; border-color: var(--line); }
+  .order-acceptance-options button { color: var(--muted); }
+  .support-trigger, .support-send { background: #197747; color: white; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline-color: #b0d5a9; }
+}

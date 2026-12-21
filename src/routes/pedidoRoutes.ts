@@ -1,11 +1,17 @@
 import { Router } from "express";
 import controller from "../controllers/pedidoController";
 import { autenticar, autorizar } from "../middlewares/authMiddleware";
+import { consultarAtendimento, alterarAtendimento, reservarImpressao, concluirImpressao } from "../controllers/atendimentoPedidosController";
 const router = Router();
 router.use(autenticar);
 router.post("/", autorizar("CLIENTE"), controller.criar);
 router.post("/cotacao", autorizar("CLIENTE"), controller.cotar);
 router.get("/meus", autorizar("CLIENTE"), controller.meus);
+const equipeAtendimento = autorizar("SUPER_ADMIN", "GERENTE", "ATENDENTE");
+router.get("/configuracao-atendimento", equipeAtendimento, consultarAtendimento);
+router.patch("/configuracao-atendimento", equipeAtendimento, alterarAtendimento);
+router.post("/impressao/reservar", equipeAtendimento, reservarImpressao);
+router.post("/impressao/concluir", equipeAtendimento, concluirImpressao);
 router.get("/", autorizar("SUPER_ADMIN", "GERENTE", "ATENDENTE", "COZINHA"), controller.listar);
 router.patch("/:id/status", autorizar("SUPER_ADMIN", "GERENTE", "ATENDENTE", "COZINHA"), controller.atualizarStatus);
 export default router;

@@ -142,6 +142,9 @@ class PedidoService {
       }
       if (apenasCotacao) return { subtotal, taxaEntrega: fee, total: subtotal + fee };
 
+      const configuracao = modoTeste ? null : await tx.configuracaoPedidos.findUnique({ where: { id: 1 } });
+      const confirmarAutomaticamente = configuracao?.aceitarAutomatico === true;
+
       return tx.pedido.create({
         data: {
           clienteId: cliente.id,
@@ -149,6 +152,10 @@ class PedidoService {
           tipoEntrega: dados.tipoEntrega as TipoEntrega,
           pagamento: dados.pagamento as FormaPagamento,
           modoTeste,
+          ...(confirmarAutomaticamente ? {
+            status: StatusPedido.CONFIRMADO,
+            impressaoAutomatica: { create: {} },
+          } : {}),
           trocoPara: dados.trocoPara ?? null,
           observacao: dados.observacao ?? null,
           subtotal,
