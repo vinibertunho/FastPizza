@@ -27,6 +27,7 @@ type AdminOrder = {
   taxaEntrega: number;
   total: number;
   observacao: string | null;
+  motivoCancelamento?: string | null;
   criadoEm: string;
   endereco: string | null;
   numero: string | null;
@@ -251,6 +252,7 @@ export default function AdminOrdersPage() {
             </div>;
           })}</div>
           {order.observacao && <p className="admin-order-detail"><strong>OBSERVAÇÃO DO PEDIDO:</strong> {customizationText(order.observacao)}</p>}
+          {order.motivoCancelamento && <p className="admin-order-detail"><strong>Motivo do cancelamento:</strong> {order.motivoCancelamento}</p>}
           <div className="admin-order-meta"><span>{order.tipoEntrega === "DELIVERY" ? `Delivery · ${addressText(order)}` : "Retirada"}</span><span>Pagamento: {paymentLabels[order.pagamento] ?? order.pagamento}</span><span>Total: <strong>{money(order.total)}</strong></span></div>
           {order.modoTeste && <strong className="admin-order-customization">PEDIDO DE TESTE · NÃO COBRADO</strong>}
           {order.pagamento === "DINHEIRO" && <p className="admin-order-detail">{order.trocoPara != null ? `Troco para ${money(order.trocoPara)} · Troco: ${money(order.trocoPara - order.total)}` : "Não precisa de troco"}</p>}

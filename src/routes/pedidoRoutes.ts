@@ -7,6 +7,7 @@ router.use(autenticar);
 router.post("/", autorizar("CLIENTE"), controller.criar);
 router.post("/cotacao", autorizar("CLIENTE"), controller.cotar);
 router.get("/meus", autorizar("CLIENTE"), controller.meus);
+router.patch("/:id/cancelar", autorizar("CLIENTE"), controller.cancelar);
 const equipeAtendimento = autorizar("SUPER_ADMIN", "GERENTE", "ATENDENTE");
 router.get("/configuracao-atendimento", equipeAtendimento, consultarAtendimento);
 router.patch("/configuracao-atendimento", equipeAtendimento, alterarAtendimento);

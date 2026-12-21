@@ -205,6 +205,9 @@ a { color: inherit; }
 .status-pill.status-confirmado, .status-pill.status-em_preparacao, .status-pill.status-pronto,
 .status-pill.status-saiu_para_entrega, .status-pill.status-entregue { color: #285b36; background: #d9edd6; }
 .status-pill.status-cancelado { color: #943b30; background: #fff1ed; }
+.customer-cancel-form { display: grid; gap: 8px; }
+.customer-cancel-form label { display: grid; gap: 5px; }
+.customer-cancel-form textarea { padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .rodizio-page { max-width: 800px; }
 .rodizio-card { background: #fff; border: 1px solid var(--line); border-radius: 21px; padding: 25px; box-shadow: var(--shadow-small); margin: 20px 0; }
 .rodizio-icon { color: var(--red); }

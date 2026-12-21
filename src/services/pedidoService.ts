@@ -7,6 +7,7 @@ import Endereco from "../models/Endereco";
 import ItemPedido from "../models/ItemPedido";
 import { permitidoNoCardapioOnline } from "../utils/cardapioOnline";
 import { adicionaisDisponiveis } from "./adicionalSchemaService";
+import { estimarEntrega } from "./previsaoEntregaService";
 
 type PedidoInput = z.infer<typeof pedidoSchema>;
 type StatusInput = z.infer<typeof atualizarStatusSchema>["status"];
@@ -54,6 +55,15 @@ class PedidoService {
     const cliente = await prisma.cliente.findUnique({ where: { usuarioId } });
     if (!cliente) throw new AppError(409, "CUSTOMER_PROFILE_REQUIRED", "O cadastro precisa estar vinculado a um perfil de cliente para realizar pedidos.");
     const fee = dados.tipoEntrega === "DELIVERY" ? taxaEntrega() : 0;
+    let previsao: Awaited<ReturnType<typeof estimarEntrega>> | null = null;
+    if (!apenasCotacao && !modoTeste && dados.tipoEntrega === "DELIVERY") {
+      const destino = dados.enderecoId === undefined ? {
+        endereco: dados.endereco ?? null, numero: dados.numero ?? null, bairro: dados.bairro ?? null,
+        cidade: dados.cidade ?? null, uf: dados.uf ?? null, cep: dados.cep ?? null,
+      } : await prisma.endereco.findFirst({ where: { id: dados.enderecoId, clienteId: cliente.id } }).then(endereco =>
+        endereco && ({ endereco: endereco.logradouro, numero: endereco.numero, bairro: endereco.bairro, cidade: endereco.cidade, uf: endereco.uf, cep: endereco.cep }));
+      if (destino) previsao = await estimarEntrega(destino);
+    }
     return prisma.$transaction(async (tx) => {
       const enderecoSalvo = dados.enderecoId === undefined
         ? null
@@ -152,6 +162,7 @@ class PedidoService {
           tipoEntrega: dados.tipoEntrega as TipoEntrega,
           pagamento: dados.pagamento as FormaPagamento,
           modoTeste,
+          ...(previsao ? { previsaoEntregaEm: previsao.entregaEm, previsaoEntregaMinutos: previsao.minutos } : {}),
           ...(confirmarAutomaticamente ? {
             status: StatusPedido.CONFIRMADO,
             impressaoAutomatica: { create: {} },
@@ -170,6 +181,19 @@ class PedidoService {
 
   async listarDoCliente(usuarioId: number) {
     return prisma.pedido.findMany({ where: { cliente: { usuarioId } }, include: await incluirPedidoCompleto(), orderBy: { criadoEm: "desc" } });
+  }
+
+  async cancelarDoCliente(usuarioId: number, id: number, motivo: string) {
+    const alterado = await prisma.pedido.updateMany({
+      where: { id, cliente: { usuarioId }, status: StatusPedido.PENDENTE, fechamentoCaixaId: null },
+      data: { status: StatusPedido.CANCELADO, motivoCancelamento: motivo },
+    });
+    if (!alterado.count) {
+      const existe = await prisma.pedido.findFirst({ where: { id, cliente: { usuarioId } }, select: { id: true } });
+      if (!existe) throw new AppError(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
+      throw new AppError(409, "ORDER_CANNOT_CANCEL", "O pedido já foi confirmado ou não pode mais ser cancelado pelo site. Fale com a pizzaria.");
+    }
+    return { id, status: StatusPedido.CANCELADO, motivoCancelamento: motivo };
   }
 
   async listarTodos() {

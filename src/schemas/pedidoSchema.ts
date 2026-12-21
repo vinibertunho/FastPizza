@@ -79,3 +79,7 @@ export const atualizarStatusSchema = z
     ]),
   })
   .strict();
+
+export const cancelarPedidoSchema = z.object({
+  motivo: z.string().trim().min(3, "Informe o motivo do cancelamento.").max(300),
+}).strict();

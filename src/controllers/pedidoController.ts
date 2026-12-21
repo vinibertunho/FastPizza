@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import pedidoService from "../services/pedidoService";
-import { atualizarStatusSchema, pedidoSchema } from "../schemas/pedidoSchema";
+import { atualizarStatusSchema, cancelarPedidoSchema, pedidoSchema } from "../schemas/pedidoSchema";
 import { sucesso } from "../utils/apiResponse";
 import AppError from "../errors/AppError";
 
@@ -16,6 +16,10 @@ function idPedido(value: unknown) {
 }
 
 class PedidoController {
+  cancelar: RequestHandler = async (req, res) => {
+    const { motivo } = cancelarPedidoSchema.parse(req.body);
+    return sucesso(res, 200, "Pedido cancelado.", await pedidoService.cancelarDoCliente(req.usuario!.id, idPedido(req.params.id), motivo));
+  };
   cotar: RequestHandler = async (req, res) =>
     sucesso(res, 200, "Cotação calculada com sucesso.", await pedidoService.cotar(req.usuario!.id, pedidoSchema.parse(req.body)));
   criar: RequestHandler = async (req, res) =>

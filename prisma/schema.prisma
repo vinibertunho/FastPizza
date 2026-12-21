@@ -110,6 +110,9 @@ model Pedido {
   modoTeste    Boolean        @default(false)
   trocoPara    Int?
   status       StatusPedido   @default(PENDENTE)
+  motivoCancelamento String?
+  previsaoEntregaEm DateTime?
+  previsaoEntregaMinutos Int?
   subtotal     Int
   taxaEntrega  Int            @default(0)
   total        Int

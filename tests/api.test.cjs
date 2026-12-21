@@ -551,3 +551,14 @@ test("ingredientes especiais aceitam até dois sabores, enquanto figo aceita tr�
     assert.throws(() => ItemPedido.validarSabores([normal[0], product, normal[2]]), (error) => error.code === "PIZZA_THREE_FLAVORS_NOT_ALLOWED");
   }
 });
+test("previsão demonstrativa considera fila e retorno dos entregadores", () => {
+  const { calcularPrevisao } = require("../dist/src/services/previsaoEntregaService");
+  assert.equal(calcularPrevisao(25, 15, 0, 0, 5, 1), 40);
+  assert.equal(calcularPrevisao(25, 15, 2, 2, 5, 2), 80);
+});
+
+test("cancelamento exige motivo válido", () => {
+  const { cancelarPedidoSchema } = require("../dist/src/schemas/pedidoSchema");
+  assert.equal(cancelarPedidoSchema.safeParse({ motivo: "  " }).success, false);
+  assert.equal(cancelarPedidoSchema.parse({ motivo: " Mudei de ideia " }).motivo, "Mudei de ideia");
+});

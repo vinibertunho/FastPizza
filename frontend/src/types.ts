@@ -49,7 +49,7 @@ export type CartItem = {
   quantity: number;
   note: string;
 };
-export type Order = { id: number; status: string; tipoEntrega: string; total: number; criadoEm: string };
+export type Order = { id: number; status: string; tipoEntrega: string; total: number; criadoEm: string; motivoCancelamento?: string | null; previsaoEntregaEm?: string | null; previsaoEntregaMinutos?: number | null };
 export type Rodizio = {
   precoAdulto: number;
   precoCrianca: number;
