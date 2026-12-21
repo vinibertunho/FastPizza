@@ -2,6 +2,13 @@
 :root { color-scheme: light; }
 
 @media screen and (prefers-color-scheme: dark) {
+  .order-card.customer-order-pendente { background: #352c19; border-color: #ad822c; }
+  .order-card.customer-order-confirmado, .order-card.customer-order-em_preparacao,
+  .order-card.customer-order-pronto, .order-card.customer-order-saiu_para_entrega,
+  .order-card.customer-order-entregue { background: #203426; border-color: #4d7954; }
+  .status-pill.status-confirmado, .status-pill.status-em_preparacao, .status-pill.status-pronto,
+  .status-pill.status-saiu_para_entrega, .status-pill.status-entregue { background: #263c2c; color: #c4e7bd; }
+  .status-pill.status-cancelado { background: #422923; color: #ffc5b5; }
   .admin-order-card.order-state-pendente { background: #352c19; border-color: #ad822c; border-left-color: #e3ae45; }
   .admin-order-card.order-state-confirmado, .admin-order-card.order-state-em_preparacao,
   .admin-order-card.order-state-pronto, .admin-order-card.order-state-saiu_para_entrega,

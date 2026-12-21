@@ -198,6 +198,13 @@ a { color: inherit; }
 .order-card>div { display: flex; justify-content: space-between; align-items: center; }
 .order-card p { margin: 0; color: var(--muted); font-size: 11px; }
 .status-pill { color: #80540b; background: #fff1cd; padding: 6px 10px; border-radius: 30px; font-size: 9px; font-weight: 800; }
+.order-card.customer-order-pendente { background: #fff9e9; border-color: #e6c369; }
+.order-card.customer-order-confirmado, .order-card.customer-order-em_preparacao,
+.order-card.customer-order-pronto, .order-card.customer-order-saiu_para_entrega,
+.order-card.customer-order-entregue { background: #eff7ed; border-color: #a6c9a4; }
+.status-pill.status-confirmado, .status-pill.status-em_preparacao, .status-pill.status-pronto,
+.status-pill.status-saiu_para_entrega, .status-pill.status-entregue { color: #285b36; background: #d9edd6; }
+.status-pill.status-cancelado { color: #943b30; background: #fff1ed; }
 .rodizio-page { max-width: 800px; }
 .rodizio-card { background: #fff; border: 1px solid var(--line); border-radius: 21px; padding: 25px; box-shadow: var(--shadow-small); margin: 20px 0; }
 .rodizio-icon { color: var(--red); }
