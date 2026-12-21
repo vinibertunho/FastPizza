@@ -2,6 +2,10 @@
 :root { color-scheme: light; }
 
 @media screen and (prefers-color-scheme: dark) {
+  .admin-order-card.order-state-pendente { background: #352c19; border-color: #ad822c; border-left-color: #e3ae45; }
+  .admin-order-card.order-state-confirmado, .admin-order-card.order-state-em_preparacao,
+  .admin-order-card.order-state-pronto, .admin-order-card.order-state-saiu_para_entrega,
+  .admin-order-card.order-state-entregue { background: #203426; border-color: #4d7954; border-left-color: #74a87b; }
   :root {
     color-scheme: dark;
     --canvas: #151c17;

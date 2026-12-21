@@ -256,8 +256,13 @@ export default function CheckoutPage() {
             </label>)}
         </fieldset>
         {payment === "DINHEIRO" && <div className="checkout-change">
-          <label className="change-toggle"><input type="checkbox" checked={needsChange} onChange={(event) => setNeedsChange(event.target.checked)} /> Precisa de troco?</label>
-          {needsChange && <><label>Vai pagar com quanto? (R$)<input inputMode="decimal" value={cashAmount} placeholder="Ex.: 100,00" onChange={(event) => setCashAmount(event.target.value)} /></label>
+          <fieldset className="checkout-change-choice"><legend>Precisa de troco?</legend>
+            <div>{([true, false] as const).map((option) => <label className={needsChange === option ? "selected" : ""} key={String(option)}>
+              <input type="radio" name="precisaTroco" checked={needsChange === option} onChange={() => { setNeedsChange(option); if (!option) setCashAmount(""); }} />
+              {option ? "Sim" : "Não"}
+            </label>)}</div>
+          </fieldset>
+          {needsChange && <><label className="checkout-cash-input">Vai pagar com quanto? (R$)<input inputMode="decimal" value={cashAmount} placeholder="Ex.: 100,00" onChange={(event) => setCashAmount(event.target.value)} /></label>
             {quote && parseReais(cashAmount) !== null && <p role="status">{parseReais(cashAmount)! < quote.total ? "O valor precisa ser igual ou maior que o total." : `Troco: ${money(parseReais(cashAmount)! - quote.total)}`}</p>}</>}
         </div>}
         {quote && <p className="checkout-quote">Subtotal: {money(quote.subtotal)} · Entrega: {money(quote.taxaEntrega)} · <strong>Total: {money(quote.total)}</strong></p>}

@@ -236,7 +236,7 @@ export default function AdminOrdersPage() {
       {notice && <p className="flavor-success" role="status">{notice}</p>}
 
       {loading ? <div className="flavor-empty">Carregando pedidos…</div> : orders.length === 0 ? <div className="flavor-empty">Nenhum pedido recebido ainda.</div> : <div className="admin-order-list">
-        {orders.map((order) => <article className="admin-order-card" data-gsap="reveal" key={order.id}>
+        {orders.map((order) => <article className={`admin-order-card order-state-${order.status.toLowerCase()}`} data-gsap="reveal" key={order.id}>
           <div className="admin-order-heading"><div><p className="admin-eyebrow">PEDIDO #{order.id}</p><h2>{order.cliente.nome}</h2><small>{new Date(order.criadoEm).toLocaleString("pt-BR")}</small></div><span className={`admin-order-status ${order.status.toLocaleLowerCase()}`}>{statusLabels[order.status] ?? order.status}</span></div>
           <div className="admin-order-lines">{order.itens.map((item, index) => {
             const title = item.sabores.length > 1
@@ -265,31 +265,30 @@ export default function AdminOrdersPage() {
     </section>
 
     {printOrder && <article className="receipt-print" aria-hidden="true">
-      <header><strong>FAST PIZZA</strong><span>COMANDA INTERNA · PEDIDO #{printOrder.id}</span></header>
+      <header><strong>FAST PIZZA</strong><span>COMANDA · #{printOrder.id}</span></header>
       <p className="receipt-date">{new Date(printOrder.criadoEm).toLocaleString("pt-BR")}</p>
       <section className="receipt-customer-block">
         <strong className="receipt-customer-name">{printOrder.cliente.nome.toLocaleUpperCase("pt-BR")}</strong>
-        <span>TELEFONE: {printOrder.cliente.telefone}</span>
-        <strong>{printOrder.tipoEntrega === "DELIVERY" ? "ENDEREÇO DE ENTREGA" : "RETIRADA NO BALCÃO"}</strong>
+        <span>{printOrder.tipoEntrega === "DELIVERY" ? "ENTREGA" : "RETIRADA NO BALCÃO"}</span>
         {printOrder.tipoEntrega === "DELIVERY" && <span>{addressText(printOrder)}</span>}
+        <span>{printOrder.cliente.telefone}</span>
       </section>
       <hr />
       {printOrder.itens.map((item, index) => <section className="receipt-item" key={`${printOrder.id}-receipt-${index}`}>
-        <strong>{item.quantidade} × {item.sabores.length > 1 ? "PIZZA DE " : ""}{item.variante.produto.nome.toLocaleUpperCase("pt-BR")} ({item.variante.nome})</strong>
-        {item.sabores.length > 1 && <span>SABORES: {item.sabores.map((flavor) => flavor.variante.produto.nome.toLocaleUpperCase("pt-BR")).join(" / ")}</span>}
-        {item.borda && <span>BORDA: {item.borda.nome.toLocaleUpperCase("pt-BR")}{item.bordaSecundaria && ` / ${item.bordaSecundaria.nome.toLocaleUpperCase("pt-BR")}`} · +{money(item.precoBorda)} POR PIZZA · INCLUÍDA NO TOTAL DO ITEM</span>}
-        {item.adicionais?.map((extra, i) => <strong className="receipt-customization" key={i}>ADICIONAL: {extra.nome.toLocaleUpperCase("pt-BR")} · {extra.cobertura === "MEIA" ? "MEIA" : "INTEIRA"} · +{money(extra.preco)} POR PIZZA</strong>)}
-        <span>VALOR DO ITEM (PIZZA{item.borda ? " + BORDA" : ""}): {money(item.subtotal)}</span>
-        {item.observacao && <strong className="receipt-customization">ALTERAÇÕES: {customizationText(item.observacao)}{/\b(adicional|extra)\b/i.test(item.observacao) ? " · ADICIONAL: VALOR A CONFIRMAR (NÃO INCLUSO NO TOTAL)" : ""}</strong>}
+        <strong className="receipt-item-title">{item.quantidade} × {item.sabores.length > 1 ? `PIZZA · ${item.variante.nome}` : `${item.variante.produto.nome} · ${item.variante.nome}`}</strong>
+        {item.sabores.length > 1 && <div className="receipt-flavors">{item.sabores.map((flavor, i) => <span key={i}>{i + 1}/{item.sabores.length} · {flavor.variante.produto.nome}</span>)}</div>}
+        {item.borda && <span><b>Borda</b> · {item.borda.nome}{item.bordaSecundaria && ` / ${item.bordaSecundaria.nome}`}</span>}
+        {item.adicionais?.map((extra, i) => <strong className="receipt-customization" key={i}>ADICIONAL · {extra.nome.toLocaleUpperCase("pt-BR")} ({extra.cobertura === "MEIA" ? "MEIA" : "INTEIRA"})</strong>)}
+        {item.observacao && <strong className="receipt-customization">OBS. · {customizationText(item.observacao)}{/\b(adicional|extra)\b/i.test(item.observacao) ? " (VALOR A CONFIRMAR)" : ""}</strong>}
       </section>)}
       <hr />
-      {printOrder.observacao && <p><strong>OBSERVAÇÃO DO PEDIDO:</strong> {customizationText(printOrder.observacao)}</p>}
-      <p>Subtotal: {money(printOrder.subtotal)}<br />Entrega: {money(printOrder.taxaEntrega)}<br /><strong>TOTAL: {money(printOrder.total)}</strong></p>
-      <p>Pagamento: {paymentLabels[printOrder.pagamento] ?? printOrder.pagamento}</p>
+      {printOrder.observacao && <p className="receipt-customization">OBS. DO PEDIDO · {customizationText(printOrder.observacao)}</p>}
+      <section className="receipt-payment">
+        <span>Pagamento · {paymentLabels[printOrder.pagamento] ?? printOrder.pagamento}</span>
+        {printOrder.pagamento === "DINHEIRO" && <span>{printOrder.trocoPara != null ? `Troco para ${money(printOrder.trocoPara)} · Troco ${money(printOrder.trocoPara - printOrder.total)}` : "Sem troco"}</span>}
+        <strong>TOTAL {money(printOrder.total)}</strong>
+      </section>
       {printOrder.modoTeste && <p><strong>PEDIDO DE TESTE · NÃO COBRADO</strong></p>}
-      {printOrder.pagamento === "DINHEIRO" && <p><strong>{printOrder.trocoPara != null ? `TROCO PARA ${money(printOrder.trocoPara)} · TROCO: ${money(printOrder.trocoPara - printOrder.total)}` : "NÃO PRECISA DE TROCO"}</strong></p>}
-      <hr />
-      <footer>Documento interno para produção e atendimento. Não é documento fiscal.</footer>
     </article>}
   </main>;
 }
