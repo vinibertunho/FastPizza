@@ -1,8 +1,9 @@
 import { Router } from "express";
 import controller from "../controllers/pedidoController";
 import { autenticar, autorizar } from "../middlewares/authMiddleware";
-import { consultarAtendimento, alterarAtendimento, reservarImpressao, concluirImpressao } from "../controllers/atendimentoPedidosController";
+import { consultarLoja, consultarAtendimento, alterarAtendimento, reservarImpressao, concluirImpressao } from "../controllers/atendimentoPedidosController";
 const router = Router();
+router.get("/status-loja", consultarLoja);
 router.use(autenticar);
 router.post("/", autorizar("CLIENTE"), controller.criar);
 router.post("/cotacao", autorizar("CLIENTE"), controller.cotar);

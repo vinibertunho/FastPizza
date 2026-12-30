@@ -58,12 +58,28 @@ export default function CheckoutPage() {
   const [cepAttempt, setCepAttempt] = useState(0);
   const [savingAddress, setSavingAddress] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [lojaFechada, setLojaFechada] = useState(false);
   const [payment, setPayment] = useState<"CREDITO" | "DEBITO" | "DINHEIRO" | "VALE_REFEICAO">("DINHEIRO");
   const [needsChange, setNeedsChange] = useState(false);
   const [cashAmount, setCashAmount] = useState("");
   const [quote, setQuote] = useState<{ subtotal: number; taxaEntrega: number; total: number } | null>(null);
   const [error, setError] = useState("");
   const normalizedCep = semCep ? "" : address.cep.replace(/\D/g, "");
+
+  useEffect(() => {
+    let active = true;
+    const checkStore = async () => {
+      try {
+        const status = await request<{ lojaAberta: boolean }>("/pedidos/status-loja");
+        if (active) setLojaFechada(!status.lojaAberta);
+      } catch {
+        // A API também valida a disponibilidade antes de gravar o pedido.
+      }
+    };
+    void checkStore();
+    const interval = window.setInterval(() => void checkStore(), 60_000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -168,6 +184,10 @@ export default function CheckoutPage() {
   }
 
   async function submitOrder() {
+    if (lojaFechada) {
+      setError("A pizzaria está fechada para novos pedidos no momento. Tente novamente mais tarde.");
+      return;
+    }
     if (!selectedAddress) {
       setError("Selecione ou cadastre um endereço antes de enviar o pedido.");
       return;
@@ -216,6 +236,7 @@ export default function CheckoutPage() {
     </ol>
 
     {error && <p className="checkout-error" role="alert">{error}</p>}
+    {lojaFechada && <div className="checkout-error store-closed-notice" role="status"><strong>A pizzaria está fechada agora.</strong><span>Você pode explorar o cardápio e voltar para finalizar seu pedido quando a loja abrir.</span></div>}
 
     {step === 1 ? <section className="checkout-step-card">
       <div className="checkout-step-heading"><div><p className="admin-eyebrow">ETAPA 1 DE 2</p><h2>Escolha o endereço de entrega</h2><p>Selecione um endereço salvo ou cadastre um novo.</p></div></div>
@@ -267,7 +288,7 @@ export default function CheckoutPage() {
         </div>}
         {quote && <p className="checkout-quote">Subtotal: {money(quote.subtotal)} · Entrega: {money(quote.taxaEntrega)} · <strong>Total: {money(quote.total)}</strong></p>}
         <div className="payment-pending"><div><strong>Pagamento na entrega</strong><p>O pagamento será feito com a equipe na entrega.{payment === "VALE_REFEICAO" ? " As bandeiras de vale-refeição ainda serão confirmadas pela pizzaria." : ""}</p></div></div>
-        <div className="checkout-payment-actions"><button className="text-link" type="button" onClick={() => setStep(1)}>← Voltar ao endereço</button><button className="primary-button" type="button" onClick={() => void submitOrder()} disabled={submittingOrder || !quote || (payment === "DINHEIRO" && needsChange && (parseReais(cashAmount) === null || parseReais(cashAmount)! < quote.total))}>{submittingOrder ? "Enviando pedido…" : "Confirmar pedido"} <span>→</span></button></div>
+        <div className="checkout-payment-actions"><button className="text-link" type="button" onClick={() => setStep(1)}>← Voltar ao endereço</button><button className="primary-button" type="button" onClick={() => void submitOrder()} disabled={lojaFechada || submittingOrder || !quote || (payment === "DINHEIRO" && needsChange && (parseReais(cashAmount) === null || parseReais(cashAmount)! < quote.total))}>{lojaFechada ? "Loja fechada" : submittingOrder ? "Enviando pedido…" : "Confirmar pedido"} {!lojaFechada && <span>→</span>}</button></div>
       </>
     </section>}
   </section>;

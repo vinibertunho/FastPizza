@@ -10,6 +10,10 @@ export default function AdminDashboardPage() {
   const [summary, setSummary] = useState<AdminDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [lojaAberta, setLojaAberta] = useState<boolean | null>(null);
+  const [salvandoLoja, setSalvandoLoja] = useState(false);
+  const [erroLoja, setErroLoja] = useState("");
+  const [avisoLoja, setAvisoLoja] = useState("");
 
   const loadDashboard = useCallback(async (showLoading = true) => {
     if (!session) return;
@@ -24,10 +28,43 @@ export default function AdminDashboardPage() {
     }
   }, [session?.token]);
 
+  const loadStoreStatus = useCallback(async () => {
+    if (!session) return;
+    try {
+      const config = await adminRequest<{ lojaAberta: boolean }>("/pedidos/configuracao-atendimento", session.token);
+      setLojaAberta(config.lojaAberta);
+    } catch (cause) {
+      setErroLoja((cause as Error).message);
+    }
+  }, [session?.token]);
+
+  async function toggleStore() {
+    if (lojaAberta === null) return;
+    setSalvandoLoja(true);
+    setErroLoja("");
+    setAvisoLoja("");
+    try {
+      const config = await adminRequest<{ lojaAberta: boolean }>("/pedidos/configuracao-atendimento", session!.token, {
+        method: "PATCH",
+        body: JSON.stringify({ lojaAberta: !lojaAberta }),
+      });
+      setLojaAberta(config.lojaAberta);
+      setAvisoLoja(config.lojaAberta ? "Loja aberta: clientes podem enviar pedidos." : "Loja fechada: novos pedidos estão bloqueados.");
+    } catch (cause) {
+      setErroLoja((cause as Error).message);
+    } finally {
+      setSalvandoLoja(false);
+    }
+  }
+
   useEffect(() => {
     void loadDashboard();
+    void loadStoreStatus();
     const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") void loadDashboard(false);
+      if (document.visibilityState === "visible") {
+        void loadDashboard(false);
+        void loadStoreStatus();
+      }
     };
     const interval = window.setInterval(refreshWhenVisible, 60_000);
     document.addEventListener("visibilitychange", refreshWhenVisible);
@@ -35,7 +72,7 @@ export default function AdminDashboardPage() {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [loadDashboard]);
+  }, [loadDashboard, loadStoreStatus]);
 
   if (!session) return <Navigate to="/admin" replace />;
   if (session.usuario.perfil === "ATENDENTE") return <Navigate to="/admin/pedidos" replace />;
@@ -55,6 +92,17 @@ export default function AdminDashboardPage() {
       <div className="admin-heading-row"><div><p className="admin-eyebrow">VISÃO GERAL</p><h1>Painel administrativo</h1><p className="admin-muted">Resumo atualizado diretamente do sistema Fast Pizza.</p></div><div className="admin-dashboard-actions"><Link className="admin-manage-link" to="/admin/pedidos">Ver pedidos</Link><Link className="admin-manage-link" to="/admin/caixa">Fechar caixa</Link><Link className="admin-manage-link" to="/admin/sabores">Gerenciar sabores</Link><button className="admin-refresh" onClick={() => void loadDashboard()} disabled={loading}>{loading ? "Atualizando…" : "Atualizar dados"}</button></div></div>
 
       {error && <div className="admin-alert" role="alert"><div><strong>Não foi possível carregar o painel</strong><span>{error}</span></div><button onClick={() => void loadDashboard()}>Tentar novamente</button></div>}
+
+      <section className={`admin-store-control${lojaAberta ? " is-open" : " is-closed"}`} aria-live="polite">
+        <div className="admin-store-control-copy">
+          <span className="admin-store-status-dot" aria-hidden="true" />
+          <div><p className="admin-eyebrow">LOJA ONLINE</p><h2>{lojaAberta === null ? "Consultando disponibilidade…" : lojaAberta ? "Recebendo pedidos" : "Loja fechada"}</h2><p>{lojaAberta === null ? "Carregando o status atual da loja." : lojaAberta ? "Os clientes podem finalizar pedidos pelo site." : "O cardápio continua visível, mas novos pedidos ficam bloqueados."}</p></div>
+        </div>
+        <button className="admin-store-toggle" type="button" onClick={() => void toggleStore()} disabled={salvandoLoja || lojaAberta === null}>
+          {salvandoLoja ? "Salvando…" : lojaAberta ? "Fechar loja" : "Abrir loja para pedidos"}
+        </button>
+        {(erroLoja || avisoLoja) && <p className={erroLoja ? "admin-store-feedback error" : "admin-store-feedback"} role={erroLoja ? "alert" : "status"}>{erroLoja || avisoLoja}</p>}
+      </section>
 
       <div className="admin-stats-grid" aria-live="polite">
         <article className="admin-stat-card"><span className="admin-stat-icon green">P</span><div><p>Produtos disponíveis</p><strong>{loading ? "—" : numberFormat.format(summary?.produtosDisponiveis ?? 0)}</strong><small>Itens ativos no cardápio</small></div></article>

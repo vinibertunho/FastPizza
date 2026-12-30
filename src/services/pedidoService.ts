@@ -66,6 +66,10 @@ class PedidoService {
       if (destino) previsao = await estimarEntrega(destino);
     }
     return prisma.$transaction(async (tx) => {
+      const configuracao = apenasCotacao ? null : await tx.configuracaoPedidos.findUnique({ where: { id: 1 } });
+      if (!apenasCotacao && configuracao?.lojaAberta === false) {
+        throw new AppError(409, "STORE_CLOSED", "A pizzaria está fechada para novos pedidos no momento. Tente novamente mais tarde.");
+      }
       const enderecoSalvo = dados.enderecoId === undefined
         ? null
         : await tx.endereco.findFirst({ where: { id: dados.enderecoId, clienteId: cliente.id } });
@@ -153,7 +157,6 @@ class PedidoService {
       }
       if (apenasCotacao) return { subtotal, taxaEntrega: fee, total: subtotal + fee };
 
-      const configuracao = modoTeste ? null : await tx.configuracaoPedidos.findUnique({ where: { id: 1 } });
       const confirmarAutomaticamente = configuracao?.aceitarAutomatico === true;
 
       return tx.pedido.create({

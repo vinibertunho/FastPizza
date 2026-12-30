@@ -98,6 +98,19 @@ test("Swagger UI and OpenAPI contract are served locally", async () => {
   assert.ok(spec.paths["/api/produtos/{id}/disponibilidade"]);
 });
 
+test("store status is public and reports whether online orders are enabled", async () => {
+  const originalFindUnique = prisma.configuracaoPedidos.findUnique;
+  prisma.configuracaoPedidos.findUnique = async () => ({ lojaAberta: false });
+  try {
+    const response = await fetch(`${baseUrl}/api/pedidos/status-loja`);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.data.lojaAberta, false);
+  } finally {
+    prisma.configuracaoPedidos.findUnique = originalFindUnique;
+  }
+});
+
 test("public registration rejects invalid data before database access", async () => {
   const response = await fetch(`${baseUrl}/api/usuarios/cadastro`, {
     method: "POST",
@@ -288,6 +301,7 @@ test("only administrators can pause a pizza flavor, and paused flavors are rejec
 
     prisma.cliente.findUnique = async () => ({ id: 987654 });
     prisma.$transaction = async (callback) => callback({
+      configuracaoPedidos: { findUnique: async () => ({ lojaAberta: true, aceitarAutomatico: false }) },
       endereco: { findFirst: async () => null },
       variante: { findMany: async ({ where }) => {
         assert.equal(where.produto.disponivel, true);
@@ -489,6 +503,23 @@ test("borda mista exige duas bordas distintas e calcula a média no servidor", a
     assert.deepEqual(saved.impressaoAutomatica, { create: {} });
     borders.pop();
     await assert.rejects(() => service.criar(1, data), (error) => error.code === "INVALID_BORDER");
+  } finally {
+    prisma.cliente.findUnique = originalCustomer;
+    prisma.$transaction = originalTransaction;
+  }
+});
+
+test("closed store rejects new customer orders before saving", async () => {
+  const service = require("../dist/src/services/pedidoService.js").default;
+  const originalCustomer = prisma.cliente.findUnique;
+  const originalTransaction = prisma.$transaction;
+  prisma.cliente.findUnique = async () => ({ id: 1 });
+  prisma.$transaction = async callback => callback({
+    configuracaoPedidos: { findUnique: async () => ({ lojaAberta: false }) },
+  });
+  try {
+    const data = pedidoSchema.parse({ tipoEntrega: "RETIRADA", pagamento: "PIX", itens: [{ varianteId: 1, quantidade: 1 }] });
+    await assert.rejects(() => service.criar(1, data), error => error.statusCode === 409 && error.code === "STORE_CLOSED");
   } finally {
     prisma.cliente.findUnique = originalCustomer;
     prisma.$transaction = originalTransaction;

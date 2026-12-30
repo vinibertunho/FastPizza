@@ -9,16 +9,20 @@ const duracaoReservaMs = 10 * 60 * 1000;
 class AtendimentoPedidosService {
   async consultarConfiguracao() {
     const config = await prisma.configuracaoPedidos.findUnique({ where: { id: configuracaoId } });
-    return { aceitarAutomatico: config?.aceitarAutomatico ?? false };
+    return { aceitarAutomatico: config?.aceitarAutomatico ?? false, lojaAberta: config?.lojaAberta ?? true };
   }
 
-  async alterarConfiguracao(aceitarAutomatico: boolean) {
+  async alterarConfiguracao(atualizacao: { aceitarAutomatico?: boolean; lojaAberta?: boolean }) {
     const config = await prisma.configuracaoPedidos.upsert({
       where: { id: configuracaoId },
-      create: { id: configuracaoId, aceitarAutomatico },
-      update: { aceitarAutomatico },
+      create: {
+        id: configuracaoId,
+        aceitarAutomatico: atualizacao.aceitarAutomatico ?? false,
+        lojaAberta: atualizacao.lojaAberta ?? true,
+      },
+      update: atualizacao,
     });
-    return { aceitarAutomatico: config.aceitarAutomatico };
+    return { aceitarAutomatico: config.aceitarAutomatico, lojaAberta: config.lojaAberta };
   }
 
   async reservarImpressao() {

@@ -132,6 +132,7 @@ model Pedido {
 model ConfiguracaoPedidos {
   id                Int      @id @default(1)
   aceitarAutomatico Boolean  @default(false)
+  lojaAberta        Boolean  @default(true)
   atualizadoEm       DateTime @updatedAt
 }
 
