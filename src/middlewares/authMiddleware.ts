@@ -22,6 +22,7 @@ export const autenticar: RequestHandler = async (req, res, next) => {
         "A sessão é inválida ou expirou.",
       );
     req.usuario = { id: tokenUser.id, perfil: usuario.perfil };
+    res.setHeader("Cache-Control", "no-store");
     // Sessão deslizante: cada requisição autenticada renova a validade por 30 dias.
     res.setHeader(
       "X-FastPizza-Session",

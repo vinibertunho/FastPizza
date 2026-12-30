@@ -29,6 +29,7 @@ class UsuarioController {
 
   login: RequestHandler = async (req, res) => {
     const dados = loginSchema.parse(req.body);
+    res.setHeader("Cache-Control", "no-store");
     return sucesso(
       res,
       200,

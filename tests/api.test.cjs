@@ -48,6 +48,9 @@ test("health endpoint returns the standard success envelope", async () => {
   assert.equal(response.status, 200);
   assert.equal(body.success, true);
   assert.equal(body.data.status, "online");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
 });
 
 test("unknown route returns a standard 404 without internal details", async () => {
@@ -173,6 +176,7 @@ test("customer registration, login, profile and admin-route protection work end 
     const loginBody = await login.json();
     assert.equal(login.status, 200);
     assert.ok(loginBody.data.token);
+    assert.equal(login.headers.get("cache-control"), "no-store");
     const tokenClaims = jwt.decode(loginBody.data.token);
     assert.equal(tokenClaims.exp - tokenClaims.iat, 30 * 24 * 60 * 60);
     assert.deepEqual(loginBody.data.usuario, { id: publicUser.id, nome: publicUser.nome, email: publicUser.email, perfil: "CLIENTE" });
@@ -181,6 +185,7 @@ test("customer registration, login, profile and admin-route protection work end 
     const profileBody = await profile.json();
     assert.equal(profile.status, 200);
     assert.equal(profileBody.data.id, publicUser.id);
+    assert.equal(profile.headers.get("cache-control"), "no-store");
     assert.equal("senha" in profileBody.data, false);
     const renewedToken = profile.headers.get("x-fastpizza-session");
     assert.ok(renewedToken, "requisição autenticada deve renovar a sessão");
