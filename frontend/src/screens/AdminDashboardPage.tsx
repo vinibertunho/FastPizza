@@ -11,9 +11,9 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (showLoading = true) => {
     if (!session) return;
-    setLoading(true);
+    if (showLoading) setLoading(true);
     setError("");
     try {
       setSummary(await adminRequest<AdminDashboard>("/admin/dashboard", session.token));
@@ -24,7 +24,18 @@ export default function AdminDashboardPage() {
     }
   }, [session?.token]);
 
-  useEffect(() => { void loadDashboard(); }, [loadDashboard]);
+  useEffect(() => {
+    void loadDashboard();
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void loadDashboard(false);
+    };
+    const interval = window.setInterval(refreshWhenVisible, 60_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [loadDashboard]);
 
   if (!session) return <Navigate to="/admin" replace />;
   if (session.usuario.perfil === "ATENDENTE") return <Navigate to="/admin/pedidos" replace />;
@@ -49,7 +60,9 @@ export default function AdminDashboardPage() {
         <article className="admin-stat-card"><span className="admin-stat-icon green">P</span><div><p>Produtos disponíveis</p><strong>{loading ? "—" : numberFormat.format(summary?.produtosDisponiveis ?? 0)}</strong><small>Itens ativos no cardápio</small></div></article>
         <article className="admin-stat-card"><span className="admin-stat-icon amber">↗</span><div><p>Pedidos em aberto</p><strong>{loading ? "—" : numberFormat.format(summary?.pedidosEmAberto ?? 0)}</strong><small>Aguardando conclusão</small></div></article>
         <article className="admin-stat-card"><span className="admin-stat-icon olive">U</span><div><p>Usuários ativos</p><strong>{loading ? "—" : numberFormat.format(summary?.usuariosAtivos ?? 0)}</strong><small>Contas habilitadas</small></div></article>
-        <article className="admin-stat-card"><span className="admin-stat-icon brown">R$</span><div><p>Vendas concluídas</p><strong>{loading ? "—" : money(summary?.vendasConcluidas.totalCentavos ?? 0)}</strong><small>{numberFormat.format(summary?.vendasConcluidas.quantidade ?? 0)} pedidos entregues</small></div></article>
+        <article className="admin-stat-card"><span className="admin-stat-icon brown">R$</span><div><p>Vendas concluídas hoje</p><strong>{loading ? "—" : money(summary?.vendasHoje.totalCentavos ?? 0)}</strong><small>{numberFormat.format(summary?.vendasHoje.quantidade ?? 0)} pedidos entregues · dia de Valinhos</small></div></article>
+        <article className="admin-stat-card"><span className="admin-stat-icon green">M</span><div><p>Vendas concluídas no mês</p><strong>{loading ? "—" : money(summary?.vendasMes.totalCentavos ?? 0)}</strong><small>{numberFormat.format(summary?.vendasMes.quantidade ?? 0)} pedidos entregues neste mês</small></div></article>
+        <article className="admin-stat-card"><span className="admin-stat-icon olive">Σ</span><div><p>Vendas concluídas desde o início</p><strong>{loading ? "—" : money(summary?.vendasConcluidas.totalCentavos ?? 0)}</strong><small>{numberFormat.format(summary?.vendasConcluidas.quantidade ?? 0)} pedidos entregues</small></div></article>
       </div>
 
       <section className="admin-welcome-card"><div className="admin-welcome-art" aria-hidden="true">✦</div><div><p className="admin-eyebrow">BEM-VINDO, {session.usuario.nome.split(" ")[0].toLocaleUpperCase("pt-BR")}</p><h2>O resumo da sua operação, em um só lugar.</h2><p>Os indicadores acima vêm dos produtos, pedidos e usuários registrados no banco. As operações continuam protegidas pelas permissões da sua conta.</p></div></section>

@@ -201,7 +201,7 @@
       "get": { "tags": ["Caixa"], "summary": "Consulta fechamento para reimpressão", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Fechamento e pedidos incluídos" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } } }
     },
     "/api/admin/dashboard": {
-      "get": { "tags": ["Administração"], "summary": "Consulta resumo administrativo", "description": "SUPER_ADMIN ou GERENTE. Total financeiro em centavos.", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Resumo do dashboard" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } } }
+      "get": { "tags": ["Administração"], "summary": "Consulta resumo administrativo", "description": "SUPER_ADMIN ou GERENTE. Retorna total e quantidade de vendas concluídas (pedidos ENTREGUE, sem pedidos de teste), incluindo hoje e o mês atual no fuso de Valinhos. Os totais diários e mensais usam atualizadoEm do pedido entregue como data de conclusão. Os valores representam totais dos pedidos; o sistema não confirma recebimento nem calcula lucro após custos. Totais monetários em centavos.", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Resumo do dashboard" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } } }
     },
     "/api/rodizio": {
       "get": { "tags": ["Rodízio"], "summary": "Consulta informações de rodízio", "responses": { "200": { "description": "Configuração ativa de rodízio" }, "404": { "$ref": "#/components/responses/NotFound" } } }

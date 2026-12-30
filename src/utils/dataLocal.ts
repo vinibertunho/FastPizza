@@ -60,3 +60,17 @@ export function intervaloDoDiaEmSaoPaulo(valor: string) {
     fim: meiaNoiteUtcDoDiaLocal(proximoDia),
   };
 }
+
+export function intervaloDoMesEmSaoPaulo(agora = new Date()) {
+  const partes = partesDaData(agora);
+  const ano = Number(partes.year);
+  const mes = Number(partes.month);
+  const inicio = `${partes.year}-${partes.month}-01`;
+  const proximoMes = mes === 12
+    ? `${ano + 1}-01-01`
+    : `${partes.year}-${String(mes + 1).padStart(2, "0")}-01`;
+  return {
+    inicio: meiaNoiteUtcDoDiaLocal(inicio),
+    fim: meiaNoiteUtcDoDiaLocal(proximoMes),
+  };
+}

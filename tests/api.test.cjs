@@ -14,7 +14,7 @@ const { ViaCepService } = require("../dist/src/services/viacepService.js");
 const prisma = require("../dist/src/database/prisma.js").default;
 const { atualizarEnderecoSchema, criarEnderecoSchema } = require("../dist/src/schemas/enderecoSchema.js");
 const { gerarToken } = require("../dist/src/utils/jwt.js");
-const { dataHojeEmSaoPaulo, dataIsoValida, intervaloDoDiaEmSaoPaulo } = require("../dist/src/utils/dataLocal.js");
+const { dataHojeEmSaoPaulo, dataIsoValida, intervaloDoDiaEmSaoPaulo, intervaloDoMesEmSaoPaulo } = require("../dist/src/utils/dataLocal.js");
 const { Prisma } = require("@prisma/client");
 
 let server;
@@ -62,6 +62,15 @@ test("daily order history uses the Valinhos business-day boundary", () => {
   assert.equal(range.inicio.toISOString(), "2026-12-29T03:00:00.000Z");
   assert.equal(range.fim.toISOString(), "2026-12-30T03:00:00.000Z");
   assert.match(dataHojeEmSaoPaulo(new Date("2026-12-30T02:00:00.000Z")), /^2026-12-29$/);
+});
+
+test("monthly sales use the Valinhos month boundary, including December rollover", () => {
+  const december = intervaloDoMesEmSaoPaulo(new Date("2026-12-15T15:00:00.000Z"));
+  assert.equal(december.inicio.toISOString(), "2026-12-01T03:00:00.000Z");
+  assert.equal(december.fim.toISOString(), "2027-01-01T03:00:00.000Z");
+  const january = intervaloDoMesEmSaoPaulo(new Date("2027-01-15T15:00:00.000Z"));
+  assert.equal(january.inicio.toISOString(), "2027-01-01T03:00:00.000Z");
+  assert.equal(january.fim.toISOString(), "2027-02-01T03:00:00.000Z");
 });
 
 test("unknown route returns a standard 404 without internal details", async () => {

@@ -11,6 +11,8 @@ export type AdminDashboard = {
   pedidosEmAberto: number;
   usuariosAtivos: number;
   vendasConcluidas: { quantidade: number; totalCentavos: number };
+  vendasHoje: { quantidade: number; totalCentavos: number };
+  vendasMes: { quantidade: number; totalCentavos: number };
 };
 
 export function readAdminSession(): AdminSession | null {
