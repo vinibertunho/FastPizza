@@ -8,6 +8,7 @@ import ItemPedido from "../models/ItemPedido";
 import { permitidoNoCardapioOnline } from "../utils/cardapioOnline";
 import { adicionaisDisponiveis } from "./adicionalSchemaService";
 import { estimarEntrega } from "./previsaoEntregaService";
+import { dataHojeEmSaoPaulo, intervaloDoDiaEmSaoPaulo } from "../utils/dataLocal";
 
 type PedidoInput = z.infer<typeof pedidoSchema>;
 type StatusInput = z.infer<typeof atualizarStatusSchema>["status"];
@@ -196,8 +197,13 @@ class PedidoService {
     return { id, status: StatusPedido.CANCELADO, motivoCancelamento: motivo };
   }
 
-  async listarTodos() {
-    return prisma.pedido.findMany({ include: { ...await incluirPedidoCompleto(), cliente: { select: { id: true, nome: true, telefone: true } } }, orderBy: { criadoEm: "desc" } });
+  async listarTodos(dia = dataHojeEmSaoPaulo()) {
+    const periodo = intervaloDoDiaEmSaoPaulo(dia);
+    return prisma.pedido.findMany({
+      where: { criadoEm: { gte: periodo.inicio, lt: periodo.fim } },
+      include: { ...await incluirPedidoCompleto(), cliente: { select: { id: true, nome: true, telefone: true } } },
+      orderBy: { criadoEm: "desc" },
+    });
   }
 
   async atualizarStatus(id: number, status: StatusInput, perfil: string) {

@@ -557,6 +557,15 @@ a { color: inherit; }
 .checkout-cash-input input { padding: 9px; border: 1px solid #c4caba; border-radius: 8px; }
 .checkout-change p, .checkout-quote { margin: 6px 0 0; }
 .admin-order-list { display: grid; gap: 14px; }
+.admin-order-day-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 0 0 19px; padding: 14px 16px; border: 1px solid #e1e3d8; border-radius: 15px; background: #fff; }
+.admin-order-day-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; border: 1px solid #e2e5dc; border-radius: 12px; background: #f6f7f2; }
+.admin-order-day-tabs button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: #65705d; font-size: 10px; font-weight: 800; }
+.admin-order-day-tabs button[aria-pressed="true"] { background: #38634b; color: #fff; box-shadow: 0 3px 9px rgba(44,81,54,.16); }
+.admin-order-date-label { display: grid; gap: 5px; color: #6b6e61; font-size: 9px; font-weight: 900; }
+.admin-order-date-label input { min-height: 40px; padding: 0 10px; border: 1px solid #dfe2d8; border-radius: 10px; background: #fff; color: #37382f; font: inherit; font-size: 11px; }
+.admin-order-day-summary { display: grid; gap: 4px; margin-left: auto; text-align: right; }
+.admin-order-day-summary strong { color: #3c4c3b; font-size: 11px; text-transform: capitalize; }
+.admin-order-day-summary span { color: #8b8579; font-size: 9px; }
 .admin-order-card { display: grid; gap: 15px; padding: clamp(16px, 3vw, 23px); border: 1px solid #e4e4d9; border-radius: 17px; background: #fff; box-shadow: 0 6px 20px rgba(48,57,42,.04); }
 .admin-order-card.order-state-pendente { border-color: #e6c369; border-left: 5px solid #d69a20; background: #fff9e9; }
 .admin-order-card.order-state-confirmado, .admin-order-card.order-state-em_preparacao,
@@ -603,6 +612,12 @@ a { color: inherit; }
   .admin-welcome-art { right: -70px; opacity: .55; }
   .flavor-controls>span { width: 100%; margin-left: 0; }
   .flavor-admin-card { padding: 12px; }
+  .admin-order-day-filter { align-items: stretch; }
+  .admin-order-day-tabs { flex: 1 1 100%; }
+  .admin-order-day-tabs button { flex: 1; }
+  .admin-order-date-label { flex: 1 1 150px; }
+  .admin-order-date-label input { width: 100%; }
+  .admin-order-day-summary { min-width: 110px; margin-left: 0; text-align: left; }
 }
 
 @media (max-width: 370px) {

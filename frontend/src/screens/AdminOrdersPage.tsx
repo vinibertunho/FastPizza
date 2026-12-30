@@ -69,9 +69,29 @@ function addressText(order: AdminOrder) {
     .join(", ");
 }
 
+function businessToday() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function shiftDay(day: string, amount: number) {
+  const date = new Date(`${day}T12:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
+}
+
+function dayLabel(day: string) {
+  return new Date(`${day}T12:00:00.000Z`).toLocaleDateString("pt-BR", {
+    timeZone: "UTC", weekday: "long", day: "2-digit", month: "long", year: "numeric",
+  });
+}
+
 export default function AdminOrdersPage() {
   const session = readAdminSession();
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [selectedDay, setSelectedDay] = useState(businessToday);
   const [printOrder, setPrintOrder] = useState<AdminOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -88,13 +108,13 @@ export default function AdminOrdersPage() {
     if (!silent) setLoading(true);
     setError("");
     try {
-      setOrders(await adminRequest<AdminOrder[]>("/pedidos", session.token));
+      setOrders(await adminRequest<AdminOrder[]>(`/pedidos?dia=${encodeURIComponent(selectedDay)}`, session.token));
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [session?.token]);
+  }, [session?.token, selectedDay]);
 
   useEffect(() => { void loadOrders(); }, [loadOrders]);
 
@@ -120,10 +140,12 @@ export default function AdminOrdersPage() {
         if (job) {
           printInProgress.current = true;
           automaticReservation.current = { pedidoId: job.pedido.id, reservaToken: job.reservaToken };
+          const today = businessToday();
+          if (selectedDay !== today) setSelectedDay(today);
+          else void loadOrders(true);
           setPrintOrder(job.pedido);
           setNotice(`Pedido #${job.pedido.id} aceito automaticamente. Abrindo a comanda.`);
         }
-        if (job) void loadOrders(true);
       } catch (cause) {
         if (active) setError((cause as Error).message);
       } finally { reserving.current = false; }
@@ -133,7 +155,7 @@ export default function AdminOrdersPage() {
     const onVisible = () => { if (document.visibilityState === "visible") void checkQueue(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
-  }, [session?.token, loadOrders]);
+  }, [session?.token, loadOrders, selectedDay]);
 
   useEffect(() => {
     if (!printOrder) return;
@@ -233,10 +255,24 @@ export default function AdminOrdersPage() {
         <small>Na opção automática, a comanda abre para impressão nesta tela enquanto ela estiver aberta e visível. A impressão depende da configuração do navegador e da impressora.</small>
       </section>
 
+      <section className="admin-order-day-filter" aria-label="Histórico diário de pedidos">
+        <div className="admin-order-day-tabs" role="group" aria-label="Dias rápidos">
+          <button type="button" aria-pressed={selectedDay === businessToday()} onClick={() => setSelectedDay(businessToday())}>Hoje</button>
+          <button type="button" aria-pressed={selectedDay === shiftDay(businessToday(), -1)} onClick={() => setSelectedDay(shiftDay(businessToday(), -1))}>Ontem</button>
+        </div>
+        <label className="admin-order-date-label">Escolher dia
+          <input type="date" value={selectedDay} max={businessToday()} onChange={(event) => event.currentTarget.value && setSelectedDay(event.currentTarget.value)} />
+        </label>
+        <div className="admin-order-day-summary" aria-live="polite">
+          <strong>{selectedDay === businessToday() ? "Hoje" : dayLabel(selectedDay)}</strong>
+          <span>{loading ? "Carregando pedidos…" : `${orders.length} ${orders.length === 1 ? "pedido" : "pedidos"}`}</span>
+        </div>
+      </section>
+
       {error && <div className="admin-alert" role="alert"><div><strong>Não foi possível carregar ou atualizar os pedidos</strong><span>{error}</span></div><button onClick={() => void loadOrders()}>Tentar novamente</button></div>}
       {notice && <p className="flavor-success" role="status">{notice}</p>}
 
-      {loading ? <div className="flavor-empty">Carregando pedidos…</div> : orders.length === 0 ? <div className="flavor-empty">Nenhum pedido recebido ainda.</div> : <div className="admin-order-list">
+      {loading ? <div className="flavor-empty">Carregando pedidos…</div> : orders.length === 0 ? <div className="flavor-empty">Nenhum pedido em {selectedDay === businessToday() ? "hoje" : dayLabel(selectedDay)}.</div> : <div className="admin-order-list">
         {orders.map((order) => <article className={`admin-order-card order-state-${order.status.toLowerCase()}`} data-gsap="reveal" key={order.id}>
           <div className="admin-order-heading"><div><p className="admin-eyebrow">PEDIDO #{order.id}</p><h2>{order.cliente.nome}</h2><small>{new Date(order.criadoEm).toLocaleString("pt-BR")}</small></div><span className={`admin-order-status ${order.status.toLocaleLowerCase()}`}>{statusLabels[order.status] ?? order.status}</span></div>
           <div className="admin-order-lines">{order.itens.map((item, index) => {

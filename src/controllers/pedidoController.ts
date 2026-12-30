@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import pedidoService from "../services/pedidoService";
-import { atualizarStatusSchema, cancelarPedidoSchema, pedidoSchema } from "../schemas/pedidoSchema";
+import { atualizarStatusSchema, cancelarPedidoSchema, listarPedidosQuerySchema, pedidoSchema } from "../schemas/pedidoSchema";
 import { sucesso } from "../utils/apiResponse";
 import AppError from "../errors/AppError";
 
@@ -36,13 +36,10 @@ class PedidoController {
       "Seus pedidos foram consultados com sucesso.",
       await pedidoService.listarDoCliente(req.usuario!.id),
     );
-  listar: RequestHandler = async (_req, res) =>
-    sucesso(
-      res,
-      200,
-      "Pedidos consultados com sucesso.",
-      await pedidoService.listarTodos(),
-    );
+  listar: RequestHandler = async (req, res) => {
+    const { dia } = listarPedidosQuerySchema.parse(req.query);
+    return sucesso(res, 200, "Pedidos consultados com sucesso.", await pedidoService.listarTodos(dia));
+  };
   atualizarStatus: RequestHandler = async (req, res) => {
     const { status } = atualizarStatusSchema.parse(req.body);
     return sucesso(

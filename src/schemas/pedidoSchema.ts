@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cepSchema } from "./enderecoSchema";
+import { dataIsoValida } from "../utils/dataLocal";
 
 const itemPedidoSchema = z.object({
   varianteId: z.number().int().positive().optional(),
@@ -82,4 +83,8 @@ export const atualizarStatusSchema = z
 
 export const cancelarPedidoSchema = z.object({
   motivo: z.string().trim().min(3, "Informe o motivo do cancelamento.").max(300),
+}).strict();
+
+export const listarPedidosQuerySchema = z.object({
+  dia: z.string().refine(dataIsoValida, "Informe uma data válida no formato AAAA-MM-DD.").optional(),
 }).strict();

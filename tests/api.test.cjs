@@ -14,6 +14,7 @@ const { ViaCepService } = require("../dist/src/services/viacepService.js");
 const prisma = require("../dist/src/database/prisma.js").default;
 const { atualizarEnderecoSchema, criarEnderecoSchema } = require("../dist/src/schemas/enderecoSchema.js");
 const { gerarToken } = require("../dist/src/utils/jwt.js");
+const { dataHojeEmSaoPaulo, dataIsoValida, intervaloDoDiaEmSaoPaulo } = require("../dist/src/utils/dataLocal.js");
 const { Prisma } = require("@prisma/client");
 
 let server;
@@ -51,6 +52,16 @@ test("health endpoint returns the standard success envelope", async () => {
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("x-frame-options"), "DENY");
   assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+});
+
+test("daily order history uses the Valinhos business-day boundary", () => {
+  assert.equal(dataIsoValida("2026-12-29"), true);
+  assert.equal(dataIsoValida("2026-02-30"), false);
+  assert.equal(dataIsoValida("29-12-2026"), false);
+  const range = intervaloDoDiaEmSaoPaulo("2026-12-29");
+  assert.equal(range.inicio.toISOString(), "2026-12-29T03:00:00.000Z");
+  assert.equal(range.fim.toISOString(), "2026-12-30T03:00:00.000Z");
+  assert.match(dataHojeEmSaoPaulo(new Date("2026-12-30T02:00:00.000Z")), /^2026-12-29$/);
 });
 
 test("unknown route returns a standard 404 without internal details", async () => {
