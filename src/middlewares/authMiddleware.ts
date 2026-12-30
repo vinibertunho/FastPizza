@@ -1,9 +1,9 @@
 import type { RequestHandler } from "express";
 import AppError from "../errors/AppError";
-import { sessaoValida, verificarToken } from "../utils/jwt";
+import { gerarToken, sessaoValida, verificarToken } from "../utils/jwt";
 import prisma from "../database/prisma";
 
-export const autenticar: RequestHandler = async (req, _res, next) => {
+export const autenticar: RequestHandler = async (req, res, next) => {
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer "))
     return next(
@@ -22,6 +22,15 @@ export const autenticar: RequestHandler = async (req, _res, next) => {
         "A sessão é inválida ou expirou.",
       );
     req.usuario = { id: tokenUser.id, perfil: usuario.perfil };
+    // Sessão deslizante: cada requisição autenticada renova a validade por 30 dias.
+    res.setHeader(
+      "X-FastPizza-Session",
+      gerarToken({
+        id: tokenUser.id,
+        perfil: usuario.perfil,
+        senhaHash: usuario.senha,
+      }),
+    );
     return next();
   } catch (error) {
     return next(error);

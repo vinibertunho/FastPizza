@@ -6,6 +6,7 @@ const { cadastroSchema } = require("../dist/src/schemas/usuarioSchema.js");
 const Usuario = require("../dist/src/models/Usuario.js").default;
 const Produto = require("../dist/src/models/Produto.js").default;
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const { createServer } = require("node:http");
 const Endereco = require("../dist/src/models/Endereco.js").default;
 const ItemPedido = require("../dist/src/models/ItemPedido.js").default;
@@ -172,6 +173,8 @@ test("customer registration, login, profile and admin-route protection work end 
     const loginBody = await login.json();
     assert.equal(login.status, 200);
     assert.ok(loginBody.data.token);
+    const tokenClaims = jwt.decode(loginBody.data.token);
+    assert.equal(tokenClaims.exp - tokenClaims.iat, 30 * 24 * 60 * 60);
     assert.deepEqual(loginBody.data.usuario, { id: publicUser.id, nome: publicUser.nome, email: publicUser.email, perfil: "CLIENTE" });
 
     const profile = await fetch(`${baseUrl}/api/usuarios/me`, { headers: { authorization: `Bearer ${loginBody.data.token}` } });
@@ -179,6 +182,10 @@ test("customer registration, login, profile and admin-route protection work end 
     assert.equal(profile.status, 200);
     assert.equal(profileBody.data.id, publicUser.id);
     assert.equal("senha" in profileBody.data, false);
+    const renewedToken = profile.headers.get("x-fastpizza-session");
+    assert.ok(renewedToken, "requisição autenticada deve renovar a sessão");
+    const renewedClaims = jwt.decode(renewedToken);
+    assert.equal(renewedClaims.exp - renewedClaims.iat, 30 * 24 * 60 * 60);
 
     const adminList = await fetch(`${baseUrl}/api/usuarios`, { headers: { authorization: `Bearer ${loginBody.data.token}` } });
     assert.equal(adminList.status, 403);
@@ -241,6 +248,7 @@ test("only administrators can pause a pizza flavor, and paused flavors are rejec
     const listingBody = await listing.json();
     assert.equal(listing.status, 200);
     assert.equal(listingBody.data[0].disponivel, true);
+    assert.ok(listing.headers.get("x-fastpizza-session"), "sessão administrativa também deve ser renovada");
 
     const paused = await fetch(`${baseUrl}/api/produtos/${pizza.id}/disponibilidade`, {
       method: "PATCH", headers, body: JSON.stringify({ disponivel: false }),

@@ -26,6 +26,7 @@ function isLocalViteOrigin(origin: string) {
 
 app.use(
   cors({
+    exposedHeaders: ["X-FastPizza-Session"],
     origin(origin, callback) {
       const permitido =
         !origin ||

@@ -23,7 +23,7 @@ export function sessaoValida(sessao: string, senhaHash: string): boolean {
 
 export function gerarToken(usuario: { id: number; perfil: string; senhaHash: string }): string {
   return jwt.sign({ perfil: usuario.perfil, sessao: identificarSessao(usuario.senhaHash) }, obterSegredo(), {
-    subject: String(usuario.id), expiresIn: "8h", algorithm: "HS256",
+    subject: String(usuario.id), expiresIn: "30d", algorithm: "HS256",
   });
 }
 

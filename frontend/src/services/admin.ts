@@ -40,7 +40,8 @@ export async function loginAdmin(email: string, senha: string): Promise<AdminSes
 }
 
 export function adminRequest<T>(path: string, token: string, options: RequestInit = {}): Promise<T> {
-  return request<T>(path, options, token);
+  // Os componentes podem manter um token antigo em memória; prefira o último renovado no storage.
+  return request<T>(path, options, localStorage.getItem(ADMIN_TOKEN_KEY) || token);
 }
 
 export function logoutAdmin() {
