@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink } from "../lib/navigation";
 import { useStore } from "../context/StoreContext";
 import Icon from "./Icon";
+import PwaInstallButton from "./PwaInstallButton";
 
 export default function Header() {
   const { cartCount, user } = useStore();
@@ -31,7 +32,7 @@ export default function Header() {
       <div className="topbar-inner">
         <button className="icon-button menu-button" type="button" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} aria-controls="site-menu" onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? "close" : "menu"} /></button>
         <Link className="brand" to="/cardapio" onClick={() => setMenuOpen(false)}><span className="brand-mark"><Icon name="pizza" /></span>Fast Pizza</Link>
-        <div className="header-actions"><Link className="account-link" to="/conta">{user ? user.nome.split(" ")[0] : "Entrar"}</Link><Link className="icon-button cart-button" aria-label="Abrir carrinho" to="/carrinho"><Icon name="bag" />{cartCount > 0 && <span className="cart-badge">{cartCount}</span>}</Link></div>
+        <div className="header-actions"><Link className="account-link" to="/conta">{user ? user.nome.split(" ")[0] : "Entrar"}</Link><PwaInstallButton compact /><Link className="icon-button cart-button" aria-label="Abrir carrinho" to="/carrinho"><Icon name="bag" />{cartCount > 0 && <span className="cart-badge">{cartCount}</span>}</Link></div>
       </div>
     </header>
     {menuOpen && <div className="mobile-menu-layer">

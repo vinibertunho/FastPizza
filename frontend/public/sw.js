@@ -1,0 +1,31 @@
+/* Atualize a versão ao alterar os arquivos offline. */
+const CACHE = "fastpizza-pwa-v1";
+const OFFLINE = "/pwa/offline.html";
+const SHELL = [OFFLINE, "/pwa/icon-192.png", "/pwa/icon-512.png", "/pwa/maskable-512.png"];
+
+self.addEventListener("install", event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(key => key.startsWith("fastpizza-pwa-") && key !== CACHE).map(key => caches.delete(key))
+  )).then(() => self.clients.claim()));
+});
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(async () => (await caches.open(CACHE)).match(OFFLINE)));
+    return;
+  }
+  if (!url.pathname.startsWith("/_next/static/") && !SHELL.includes(url.pathname)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const saved = await cache.match(request);
+    if (saved) return saved;
+    const response = await fetch(request);
+    if (response.ok && response.type === "basic") await cache.put(request, response.clone());
+    return response;
+  })());
+});

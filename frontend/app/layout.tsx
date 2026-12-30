@@ -6,6 +6,11 @@ export const metadata: Metadata = {
   title: "Fast Pizza | Peça online",
   description: "Escolha seus sabores favoritos no cardápio da Fast Pizza.",
   applicationName: "Fast Pizza",
+  appleWebApp: { capable: true, title: "Fast Pizza", statusBarStyle: "default" },
+  icons: {
+    icon: [{ url: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {
